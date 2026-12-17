@@ -4,7 +4,10 @@ import { RequireAccess } from "@/lib/admin/use-admin";
 
 export const Route = createFileRoute("/admin/analytics")({
   head: () => ({
-    meta: [{ title: "Analytics — Élan Admin" }, { name: "robots", content: "noindex, nofollow" }],
+    meta: [
+      { title: "Analytics — Atharava Admin" },
+      { name: "robots", content: "noindex, nofollow" },
+    ],
   }),
   component: () => (
     <RequireAccess resource="analytics">

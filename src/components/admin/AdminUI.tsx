@@ -2,7 +2,6 @@ import { Link, useNavigate, useRouterState } from "@tanstack/react-router";
 import { useQueryClient } from "@tanstack/react-query";
 import {
   BarChart3,
-  Bell,
   BookOpen,
   FileText,
   Gem,
@@ -17,6 +16,7 @@ import {
   Settings,
   ShieldAlert,
   ShoppingBag,
+  Tags,
   X,
 } from "lucide-react";
 import { useState, type ReactNode } from "react";
@@ -43,6 +43,7 @@ const NAV: NavGroup[] = [
     items: [
       { label: "Products", to: "/admin/products", icon: Gem, resource: "products" },
       { label: "Collections", to: "/admin/collections", icon: Layers, resource: "collections" },
+      { label: "Categories", to: "/admin/categories", icon: Tags, resource: "categories" },
     ],
   },
   {
@@ -74,6 +75,7 @@ const NAV: NavGroup[] = [
 const TITLES: [string, string][] = [
   ["/admin/products", "Products"],
   ["/admin/collections", "Collections"],
+  ["/admin/categories", "Categories"],
   ["/admin/media", "Media library"],
   ["/admin/lookbook", "Lookbook"],
   ["/admin/enquiries", "Enquiries"],
@@ -147,7 +149,7 @@ export function AdminSidebar({
       >
         <div className="flex h-14 shrink-0 items-center justify-between border-b border-sidebar-border px-5">
           <Link to="/admin" onClick={onClose} className="text-sm font-semibold tracking-[0.2em]">
-            ÉLAN <span className="font-normal text-muted-foreground">ADMIN</span>
+            ATHARAVA <span className="font-normal text-muted-foreground">ADMIN</span>
           </Link>
           <button className="lg:hidden" onClick={onClose} aria-label="Close menu">
             <X className="h-4 w-4" />
@@ -237,13 +239,6 @@ export function AdminHeader({ user, onMenu }: { user: AdminUser; onMenu: () => v
         >
           View site ↗
         </Link>
-        <button
-          aria-label="Notifications"
-          title="Notifications (coming soon)"
-          className="text-muted-foreground hover:text-foreground"
-        >
-          <Bell className="h-4 w-4" strokeWidth={1.5} />
-        </button>
         <Link
           to="/admin/profile"
           aria-label="Your profile"

@@ -744,6 +744,10 @@ export type Database = {
         };
         Returns: Json;
       };
+      reorder_lookbook_items: {
+        Args: { _ids: string[] };
+        Returns: undefined;
+      };
     };
     Enums: {
       app_role: "admin" | "editor";

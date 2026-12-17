@@ -9,6 +9,7 @@ import {
   DataTable,
   Panel,
   StatusBadge,
+  adminBtnGhost,
 } from "@/components/admin/AdminUI";
 import { inputCls } from "@/components/admin/cms-ui";
 import { searchEnquiries } from "@/lib/admin/cms";
@@ -18,7 +19,10 @@ import { RequireAccess } from "@/lib/admin/use-admin";
 export const Route = createFileRoute("/admin/enquiries/")({
   validateSearch: z.object({ status: z.enum(ENQUIRY_STATUSES).optional() }),
   head: () => ({
-    meta: [{ title: "Enquiries — Élan Admin" }, { name: "robots", content: "noindex, nofollow" }],
+    meta: [
+      { title: "Enquiries — Atharava Admin" },
+      { name: "robots", content: "noindex, nofollow" },
+    ],
   }),
   component: () => (
     <RequireAccess resource="enquiries">
@@ -32,15 +36,19 @@ function EnquiriesPage() {
   const navigate = useNavigate();
   const [term, setTerm] = useState("");
   const [q, setQ] = useState("");
+  const [page, setPage] = useState(1);
+  const pageSize = 25;
   useEffect(() => {
     const t = setTimeout(() => setQ(term), 350);
     return () => clearTimeout(t);
   }, [term]);
-  const { data, isLoading, isError } = useQuery({
-    queryKey: ["admin", "enquiries-cms", status, q],
-    queryFn: () => searchEnquiries(status, q),
+  useEffect(() => setPage(1), [q, status]);
+  const { data, isLoading, isError, isFetching, refetch } = useQuery({
+    queryKey: ["admin", "enquiries-cms", status, q, page, pageSize],
+    queryFn: () => searchEnquiries(status, q, page, pageSize),
     placeholderData: keepPreviousData,
   });
+  const pages = Math.max(1, Math.ceil((data?.total ?? 0) / pageSize));
   const tabs = [undefined, ...ENQUIRY_STATUSES];
   return (
     <div className="space-y-6">
@@ -69,21 +77,25 @@ function EnquiriesPage() {
           type="search"
           value={term}
           onChange={(e) => setTerm(e.target.value)}
-          placeholder="Search name, phone, email, product…"
+          placeholder="Search name, phone, email, message, product…"
           aria-label="Search enquiries"
           className={`${inputCls} sm:max-w-xs`}
         />
       </div>
-      <Panel title={`${data?.length ?? 0} enquiries`}>
+      <Panel title={`${data?.total ?? 0} enquiries`}>
         {isError ? (
           <AdminState
             icon="alert"
             title="Couldn't load enquiries"
-            body="Please refresh the page to try again."
-          />
+            body="Check your connection and try again."
+          >
+            <button className={adminBtnGhost} onClick={() => void refetch()}>
+              Retry
+            </button>
+          </AdminState>
         ) : (
           <DataTable
-            rows={data ?? []}
+            rows={data?.rows ?? []}
             rowKey={(r) => r.id}
             empty={isLoading ? "Loading…" : "No enquiries here yet."}
             onRowClick={(r) => navigate({ to: "/admin/enquiries/$id", params: { id: r.id } })}
@@ -118,6 +130,29 @@ function EnquiriesPage() {
               },
             ]}
           />
+        )}
+        {!isError && pages > 1 && (
+          <div className="flex items-center justify-between border-t border-border px-5 py-3 text-xs">
+            <span className="text-muted-foreground">
+              Page {page} of {pages}
+            </span>
+            <div className="flex gap-2">
+              <button
+                className={adminBtnGhost}
+                disabled={page <= 1 || isFetching}
+                onClick={() => setPage((current) => current - 1)}
+              >
+                Previous
+              </button>
+              <button
+                className={adminBtnGhost}
+                disabled={page >= pages || isFetching}
+                onClick={() => setPage((current) => current + 1)}
+              >
+                Next
+              </button>
+            </div>
+          </div>
         )}
       </Panel>
     </div>

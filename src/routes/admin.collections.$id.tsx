@@ -8,7 +8,7 @@ import { RequireAccess } from "@/lib/admin/use-admin";
 export const Route = createFileRoute("/admin/collections/$id")({
   head: () => ({
     meta: [
-      { title: "Edit collection — Élan Admin" },
+      { title: "Edit collection — Atharava Admin" },
       { name: "robots", content: "noindex, nofollow" },
     ],
   }),

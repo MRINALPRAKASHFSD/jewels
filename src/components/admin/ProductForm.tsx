@@ -307,6 +307,23 @@ export function ProductForm({
         ))}
       </FormSection>
 
+      <FormSection title="Availability">
+        <Field label="Stock status">
+          {(fid) => (
+            <select
+              id={fid}
+              className={inputCls}
+              value={v.availability}
+              onChange={(e) => set("availability", e.target.value as ProductValues["availability"])}
+            >
+              <option value="in-stock">In stock</option>
+              <option value="made-to-order">Made to order</option>
+              <option value="sold-out">Sold out</option>
+            </select>
+          )}
+        </Field>
+      </FormSection>
+
       <FormSection title="Product information">
         <Field label="Care" full>
           {(fid) => (

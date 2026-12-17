@@ -23,7 +23,7 @@ export const Route = createFileRoute("/admin")({
     return { admin };
   },
   head: () => ({
-    meta: [{ title: "Élan Admin" }, { name: "robots", content: "noindex, nofollow" }],
+    meta: [{ title: "Atharava Admin" }, { name: "robots", content: "noindex, nofollow" }],
   }),
   pendingComponent: () => <AdminLoading full />,
   pendingMs: 0,
@@ -58,7 +58,7 @@ function AdminLayout() {
     const copy = {
       forbidden: {
         title: "Access denied",
-        body: "This account doesn't have access to the ÉLAN admin.",
+        body: "This account doesn't have access to the ATHARAVA admin.",
       },
       "no-profile": {
         title: "Account not set up",

@@ -5,7 +5,7 @@ import { ROLE_LABEL } from "@/lib/admin/permissions";
 
 export const Route = createFileRoute("/admin/profile")({
   head: () => ({
-    meta: [{ title: "Profile — Élan Admin" }, { name: "robots", content: "noindex, nofollow" }],
+    meta: [{ title: "Profile — Atharava Admin" }, { name: "robots", content: "noindex, nofollow" }],
   }),
   component: ProfilePage,
 });

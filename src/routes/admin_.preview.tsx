@@ -19,7 +19,7 @@ export const Route = createFileRoute("/admin_/preview")({
   },
   head: () => ({
     meta: [
-      { title: "Homepage preview — Élan Admin" },
+      { title: "Homepage preview — Atharava Admin" },
       { name: "robots", content: "noindex, nofollow" },
     ],
   }),

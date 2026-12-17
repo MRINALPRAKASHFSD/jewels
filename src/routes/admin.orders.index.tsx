@@ -26,7 +26,7 @@ const ORDER_STATUSES = [
 export const Route = createFileRoute("/admin/orders/")({
   validateSearch: z.object({ status: z.enum(ORDER_STATUSES).optional() }),
   head: () => ({
-    meta: [{ title: "Orders | Élan Admin" }, { name: "robots", content: "noindex, nofollow" }],
+    meta: [{ title: "Orders | Atharava Admin" }, { name: "robots", content: "noindex, nofollow" }],
   }),
   component: () => (
     <RequireAccess resource="orders">

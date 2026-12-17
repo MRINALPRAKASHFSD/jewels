@@ -8,7 +8,7 @@ export const Route = createFileRoute("/admin_/reset-password")({
   ssr: false,
   head: () => ({
     meta: [
-      { title: "Reset password — Élan Admin" },
+      { title: "Reset password — Atharava Admin" },
       { name: "robots", content: "noindex, nofollow" },
     ],
   }),
