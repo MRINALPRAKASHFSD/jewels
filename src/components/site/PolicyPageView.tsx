@@ -1,12 +1,13 @@
 import { Link } from "@tanstack/react-router";
 import { ArrowLeft, ArrowRight } from "lucide-react";
-import { storePolicies, type PolicySlug, type StorePolicy } from "@/data/policies";
+import { policyNavigation, type PolicyNavigationItem } from "@/data/policy-navigation";
+import type { PolicySlug } from "@/data/policies";
 import { ClientReviewNotice } from "./ClientReviewNotice";
 import { Breadcrumb } from "./PageShell";
 import { Container, Reveal } from "./primitives";
 
-export function PolicyPageView({ policy }: { policy: StorePolicy }) {
-  const links = storePolicies.filter((item) =>
+export function PolicyPageView({ policy }: { policy: PolicyNavigationItem }) {
+  const links = policyNavigation.filter((item) =>
     policy.related.some((relatedSlug) => relatedSlug === item.slug),
   );
 
@@ -19,48 +20,32 @@ export function PolicyPageView({ policy }: { policy: StorePolicy }) {
           />
           <div className="mt-10 grid gap-8 border-b border-border pb-12 lg:mt-14 lg:grid-cols-[1.5fr_1fr] lg:items-end lg:pb-16">
             <Reveal>
-              <p className="eyebrow mb-5 text-muted-foreground">Atharava Jewels · Store policy</p>
+              <p className="eyebrow mb-5 text-muted-foreground">
+                Atharava Jewels · Store policy · Review draft
+              </p>
               <h1 className="font-display text-4xl sm:text-6xl lg:text-7xl">{policy.title}</h1>
             </Reveal>
             <Reveal delay={0.1}>
               <p className="max-w-lg text-[0.95rem] leading-relaxed text-muted-foreground">
-                {policy.description}
+                This customer policy has not been approved or published.
               </p>
             </Reveal>
           </div>
         </Container>
       </section>
 
-      <ClientReviewNotice>{policy.reviewNote}</ClientReviewNotice>
+      <ClientReviewNotice title="Review draft — not published">
+        The {policy.title} content is withheld while client and legal review is pending. It is not
+        final, binding or effective customer policy and does not set terms for an order.
+      </ClientReviewNotice>
 
       <Container className="grid gap-16 py-16 lg:grid-cols-[minmax(0,1fr)_18rem] lg:gap-24 lg:py-24">
         <article className="max-w-3xl">
-          <p className="mb-12 text-sm leading-relaxed text-muted-foreground">
-            This page is a review draft. Only terms supplied in the client documents are shown;
-            unresolved business details and optional suggestions are omitted.
+          <h2 className="font-display text-2xl sm:text-3xl">Customer terms are unavailable</h2>
+          <p className="mt-5 text-sm leading-7 text-muted-foreground">
+            This page shows its review status only. The working policy text remains in the project
+            for review and is not served here as customer-facing terms.
           </p>
-          <div className="space-y-12">
-            {policy.sections.map((section) => (
-              <section key={section.title} aria-labelledby={"policy-" + section.title}>
-                <h2 id={"policy-" + section.title} className="font-display text-2xl sm:text-3xl">
-                  {section.title}
-                </h2>
-                <div className="mt-5 space-y-4 text-sm leading-7 text-muted-foreground">
-                  {section.blocks.map((block, index) =>
-                    block.type === "paragraph" ? (
-                      <p key={section.title + "-" + index}>{block.text}</p>
-                    ) : (
-                      <ul key={section.title + "-" + index} className="list-disc space-y-2 pl-5">
-                        {block.items.map((item) => (
-                          <li key={item}>{item}</li>
-                        ))}
-                      </ul>
-                    ),
-                  )}
-                </div>
-              </section>
-            ))}
-          </div>
         </article>
 
         <aside className="h-fit border-t border-border pt-6 lg:sticky lg:top-24">

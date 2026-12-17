@@ -32,9 +32,11 @@ export const homeCopy = {
   story: {
     eyebrow: "Our Story",
     title: "A Story That Began With Silver Coins",
-    body: "In 1989, Lt. Lokesh Babbar opened a small shop in Meerut Cantt, Uttar Pradesh, with one simple offering: silver coins. Today, Atharava Jewels offers silver and gold jewellery, bringing its collections to you through this website.",
+    body: "The supplied client copy says Lt. Lokesh Babbar opened a small shop in Meerut Cantt in 1989, offering silver coins. Confirm this history and the current assortment before publication; 925 silver products must be added through Admin before they are described as available.",
   },
   quote: ["Some pieces are worn.", "Some pieces become memories."],
+  // Existing homepage process claims; they are not supported by the supplied About files and
+  // need client confirmation before being treated as verified business facts.
   craft: {
     eyebrow: "Craftsmanship",
     title: "Where every detail has a purpose.",
@@ -66,6 +68,7 @@ export const homeCopy = {
     ] as const,
   },
   lookbook: { eyebrow: "The Lookbook", title: "Stories told in light, form and detail." },
+  // Client confirmation required for atelier availability and the response-time representation.
   appointment: {
     eyebrow: "Private Appointments",
     title: "Find your piece",
@@ -80,22 +83,22 @@ export const homeCopy = {
 // move to a CMS later without coupling the source material to its layout.
 export const aboutUsCopy = {
   meta: {
-    title: "About Us | Atharava Jewels – Silver & Gold Jewellery Since 1989",
+    title: "About Us | Atharava Jewels — Review Draft",
     description:
-      "Atharava Jewels began in 1989 as a small silver coin shop in Meerut Cantt, Uttar Pradesh. Today we offer silver and gold jewellery online, delivered across India.",
+      "Client-supplied history, names, product assortment and service claims await confirmation.",
   },
   hero: {
     eyebrow: "About Atharava Jewels",
     title: "Some Legacies Begin Small. Ours Began in Silver.",
     intro:
-      "A journey rooted in silver, shaped by trust, and growing with every generation, from a small shop in Meerut Cantt to the silver and gold jewellery you'll find here today.",
+      "The supplied client story traces Atharava from a small Meerut Cantt shop to a jewellery business. Confirm the history, roles and current product range before publication.",
   },
   history: {
     eyebrow: "Our history",
     title: "A Story That Began With Silver Coins",
     opening:
       "In 1989, Lt. Lokesh Babbar opened a small shop in Meerut Cantt, Uttar Pradesh, with one simple offering: silver coins.",
-    body: "That modest shop was the first chapter of Atharava Jewels. Over the years the business grew and its offering widened. Today, Atharava Jewels is a jewellery house dealing in silver and gold, bringing its collections to you through this website.",
+    body: "The supplied client copy says the business grew from the shop and now deals in silver and gold. Confirm this history and current product availability before publication.",
     close:
       "Much has changed since that first day. What hasn't is where we come from, and the trust that has carried us here.",
     timeline: [
@@ -104,8 +107,8 @@ export const aboutUsCopy = {
         text: "Lt. Lokesh Babbar opens a small shop in Meerut Cantt, offering silver coins.",
       },
       {
-        year: "Today",
-        text: "Atharava Jewels offers silver and gold jewellery, available online on this website.",
+        year: "Current range · confirm",
+        text: "The supplied copy describes silver and gold jewellery. Approved 925 silver products must be added through Admin before being represented as available.",
       },
     ],
     quote: "From silver coins to a world of jewellery, ours is a journey that continues to unfold.",
@@ -114,11 +117,11 @@ export const aboutUsCopy = {
     eyebrow: "Our people",
     title: "The People Behind the Name",
     intro:
-      "Every legacy needs someone to begin it, and someone to carry it forward. Meet the people who have shaped Atharava Jewels.",
+      "The client-supplied copy names a founder and two co-founders. Confirm these roles and approve any biographies before publication.",
     founder: {
       name: "Lt. Lokesh Babbar",
       role: "Founder",
-      bio: "Founded the business in 1989 and laid its first foundation in silver. The beginning of our legacy.",
+      bio: "The supplied copy says he opened a small shop in Meerut Cantt in 1989, offering silver coins.",
     },
     coFounders: [
       { name: "Mr. Atharava Babbar", role: "Co-founder" },
@@ -129,38 +132,20 @@ export const aboutUsCopy = {
     eyebrow: "What we offer",
     title: "Silver Where We Began. Gold Where We've Grown.",
     intro:
-      "What started with silver coins has become a collection of jewellery in two precious metals. Explore both, right here on our website.",
+      "The client-supplied About draft describes silver and gold jewellery. Confirm the current assortment; add approved 925 silver products through Admin before showing them as available.",
     valuesTitle: "What We Carry Forward",
     values: [
       {
         title: "Rooted in Silver",
-        body: "Silver is where we began. That first chapter stays with us in every piece we offer.",
+        body: "The supplied history says the first shop offered silver coins. Confirm this account before publication.",
       },
       {
         title: "Shaped by Trust",
-        body: "Trust has guided our journey from the very beginning, and it is what we work to earn with every order.",
+        body: "Client-supplied brand language; confirm before publication.",
       },
       {
         title: "Close to What We Know",
-        body: "We keep our focus simple: silver and gold jewellery, offered with the same care we started with.",
-      },
-    ],
-  },
-  assurances: {
-    eyebrow: "Shop with confidence",
-    title: "Clear, Simple and Unhurried",
-    intro:
-      "Buying jewellery should feel as reassuring as wearing it. Here is what you can expect when you shop with us.",
-    items: [
-      { title: "7-Day Returns", body: "Return or exchange within 7 days of delivery" },
-      {
-        title: "Lifetime Exchange",
-        body: "Lifetime exchange and buyback on eligible pieces",
-      },
-      { title: "Pan-India Delivery", body: "We deliver to addresses across India" },
-      {
-        title: "Secure Payment",
-        body: "Prepaid orders via UPI, card, net banking or wallet",
+        body: "The supplied About copy describes silver and gold as the focus; confirm against the approved catalogue.",
       },
     ],
   },
@@ -175,31 +160,9 @@ export const aboutUsCopy = {
           "Atharava Jewels began in 1989, when Lt. Lokesh Babbar opened a small shop in Meerut Cantt, Uttar Pradesh, selling silver coins.",
       },
       {
-        question: "What does Atharava Jewels sell today?",
-        answer:
-          "We deal in silver and gold jewellery. You can browse and buy both collections directly on this website.",
-      },
-      {
         question: "Who is behind Atharava Jewels?",
         answer:
           "Atharava Jewels was founded by Lt. Lokesh Babbar. Mr. Atharava Babbar and Mr. Retesh Babbar are its co-founders.",
-      },
-      {
-        question: "Can I return or exchange my order?",
-        answer:
-          "Yes. You can request a return or an exchange within 7 days of delivery, subject to our Return & Exchange Policy. Personalised or engraved pieces cannot be returned or exchanged unless they arrive damaged, defective or different from what you ordered.",
-        policy: "returns",
-      },
-      {
-        question: "Do you offer lifetime exchange and buyback?",
-        answer:
-          "Yes. You can exchange eligible Atharava Jewels pieces for new jewellery from our website, or sell them back to us, at any time. See our Lifetime Exchange & Buyback Policy for values and conditions.",
-        policy: "lifetime-exchange-buyback",
-      },
-      {
-        question: "Where do you deliver, and how can I pay?",
-        answer:
-          "We currently deliver to addresses within India only. All orders are prepaid by UPI, card, net banking or wallet; cash on delivery is not available.",
       },
     ],
   },

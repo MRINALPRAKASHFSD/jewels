@@ -1,7 +1,6 @@
 import { Link } from "@tanstack/react-router";
-import { ArrowRight } from "lucide-react";
 import { Container } from "./primitives";
-import { storePolicies } from "@/data/policies";
+import { policyNavigation } from "@/data/policy-navigation";
 
 const cols: {
   title: string;
@@ -28,12 +27,7 @@ const cols: {
   },
   {
     title: "Client Services",
-    links: [
-      { label: "Enquiries", to: "/contact" },
-      { label: "Care Guide" },
-      { label: "Shipping" },
-      { label: "Returns" },
-    ],
+    links: [{ label: "Enquiries", to: "/contact" }],
   },
   {
     title: "Follow",
@@ -51,26 +45,12 @@ export function Footer() {
             <p className="font-display mt-6 max-w-xs text-2xl leading-snug text-foreground/85">
               Jewellery designed to become part of your story.
             </p>
-            <form className="mt-12 max-w-sm" onSubmit={(e) => e.preventDefault()}>
-              <label htmlFor="newsletter" className="eyebrow text-muted-foreground">
-                Receive stories from Atharava
-              </label>
-              <div className="mt-4 flex items-center border-b border-foreground/30 focus-within:border-foreground">
-                <input
-                  id="newsletter"
-                  type="email"
-                  required
-                  placeholder="Email address"
-                  className="h-12 min-w-0 flex-1 bg-transparent text-sm placeholder:text-muted-foreground focus:outline-none"
-                />
-                <button
-                  type="submit"
-                  className="eyebrow flex h-12 items-center gap-2 pl-4 transition-opacity hover:opacity-70"
-                >
-                  Subscribe <ArrowRight className="h-3.5 w-3.5" strokeWidth={1.25} />
-                </button>
-              </div>
-            </form>
+            <div className="mt-12 max-w-sm">
+              <p className="eyebrow text-muted-foreground">Receive stories from Atharava</p>
+              <p className="mt-4 text-sm text-muted-foreground">
+                Newsletter sign-up is coming soon.
+              </p>
+            </div>
           </div>
           <div className="grid grid-cols-2 gap-x-8 gap-y-12 sm:grid-cols-4">
             {cols.map((c) => (
@@ -84,9 +64,7 @@ export function Footer() {
                           {l.label}
                         </Link>
                       ) : (
-                        <a href="#" className="link-underline">
-                          {l.label}
-                        </a>
+                        <span className="text-muted-foreground">{l.label}</span>
                       )}
                     </li>
                   ))}
@@ -98,7 +76,7 @@ export function Footer() {
         <div className="mt-16 border-t border-border pt-10">
           <p className="eyebrow mb-6 text-muted-foreground">Store policies</p>
           <ul className="grid grid-cols-2 gap-x-8 gap-y-4 text-sm sm:grid-cols-3 lg:grid-cols-6">
-            {storePolicies.map((policy) => (
+            {policyNavigation.map((policy) => (
               <li key={policy.slug}>
                 <Link
                   to="/policies/$slug"

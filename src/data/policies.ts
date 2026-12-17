@@ -28,7 +28,8 @@ export type StorePolicy = {
   related: readonly PolicySlug[];
 };
 
-export const storePolicies = [
+/** Unapproved client policy copy retained for review. Do not import into public components. */
+export const policyDrafts = [
   {
     slug: "returns",
     title: "Return & Exchange Policy",
@@ -679,7 +680,3 @@ export const storePolicies = [
     related: ["grievance-redressal", "privacy", "terms"],
   },
 ] as const satisfies readonly StorePolicy[];
-
-export function getStorePolicy(slug: string) {
-  return storePolicies.find((policy) => policy.slug === slug);
-}

@@ -1,12 +1,11 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { PolicyPageView } from "@/components/site/PolicyPageView";
-import { getStorePolicy } from "@/data/policies";
-import { canonicalUrl } from "@/lib/site-seo";
+import { getPolicyNavigation } from "@/data/policy-navigation";
 import { Container } from "@/components/site/primitives";
 
 export const Route = createFileRoute("/_site/policies/$slug")({
   head: ({ params }) => {
-    const policy = getStorePolicy(params.slug);
+    const policy = getPolicyNavigation(params.slug);
     if (!policy) {
       return {
         meta: [
@@ -16,18 +15,21 @@ export const Route = createFileRoute("/_site/policies/$slug")({
       };
     }
 
-    const canonical = canonicalUrl("/policies/" + policy.slug);
     return {
       meta: [
-        { title: policy.title + " | Atharava Jewels" },
-        { name: "description", content: policy.description },
+        { title: "Review draft: " + policy.title + " | Atharava Jewels" },
+        {
+          name: "description",
+          content: "This customer policy has not been approved or published.",
+        },
         { property: "og:site_name", content: "Atharava Jewels" },
-        { property: "og:title", content: policy.title + " | Atharava Jewels" },
-        { property: "og:description", content: policy.description },
-        ...(canonical ? [{ property: "og:url", content: canonical }] : []),
+        { property: "og:title", content: "Review draft: " + policy.title + " | Atharava Jewels" },
+        {
+          property: "og:description",
+          content: "This customer policy has not been approved or published.",
+        },
         { name: "robots", content: "noindex, nofollow" },
       ],
-      links: canonical ? [{ rel: "canonical", href: canonical }] : [],
     };
   },
   component: PolicyPage,
@@ -35,7 +37,7 @@ export const Route = createFileRoute("/_site/policies/$slug")({
 
 function PolicyPage() {
   const { slug } = Route.useParams();
-  const policy = getStorePolicy(slug);
+  const policy = getPolicyNavigation(slug);
 
   if (!policy) {
     return (

@@ -2,6 +2,7 @@
 import { media } from "./content";
 import {
   filterConfig,
+  filterByMetal,
   type CatalogFilters,
   type CatalogProduct,
   type CollectionItem,
@@ -630,9 +631,7 @@ export function queryMockCatalog(
   if (filters.collection?.length) {
     list = list.filter((p) => filters.collection.includes(p.collection));
   }
-  if (filters.metal?.length) {
-    list = list.filter((p) => filters.metal.includes(p.metal));
-  }
+  list = filterByMetal(list, filters.metal ?? []);
   if (filters.stone?.length) {
     list = list.filter((p) => filters.stone.includes(p.stone));
   }

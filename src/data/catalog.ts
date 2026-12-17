@@ -54,6 +54,15 @@ export type CollectionItem = {
 };
 export type LookbookItem = { id: string; title: string; image: string };
 
+export function filterByMetal<T extends { metal: string }>(
+  items: readonly T[],
+  selectedMetals: readonly string[],
+): T[] {
+  return selectedMetals.length
+    ? items.filter((item) => selectedMetals.includes(item.metal))
+    : [...items];
+}
+
 // "All" and "New Arrivals" are frontend concepts; the rest mirror the categories table.
 export const categories: { slug: CategorySlug | "all" | "new"; label: string }[] = [
   { slug: "all", label: "All" },

@@ -1,28 +1,33 @@
 import { describe, expect, it } from "vitest";
 import { aboutUsCopy } from "@/data/content";
-import { filterConfig } from "@/data/catalog";
-import { storePolicies, type PolicySlug } from "@/data/policies";
+import { filterByMetal, filterConfig } from "@/data/catalog";
+import { policyDrafts, type PolicySlug } from "@/data/policies";
+import { policyNavigation } from "@/data/policy-navigation";
 
 describe("client website content", () => {
-  it("defines twelve uniquely addressable store policies", () => {
-    const slugs = storePolicies.map((policy) => policy.slug);
+  it("retains twelve uniquely addressable policy drafts in the repository", () => {
+    const slugs = policyDrafts.map((policy) => policy.slug);
 
     expect(slugs).toHaveLength(12);
     expect(new Set(slugs).size).toBe(12);
   });
 
-  it("keeps policy relationships within the published route set", () => {
-    const knownSlugs = new Set<PolicySlug>(storePolicies.map((policy) => policy.slug));
+  it("keeps the approved navigation limited to the twelve review-draft routes", () => {
+    const draftSlugs = new Set<PolicySlug>(policyDrafts.map((policy) => policy.slug));
+    const navigationSlugs = new Set<PolicySlug>(policyNavigation.map((policy) => policy.slug));
 
-    for (const policy of storePolicies) {
+    expect(navigationSlugs).toEqual(draftSlugs);
+    expect(policyNavigation.every((policy) => !("sections" in policy))).toBe(true);
+
+    for (const policy of policyNavigation) {
       for (const relatedSlug of policy.related) {
-        expect(knownSlugs.has(relatedSlug)).toBe(true);
+        expect(draftSlugs.has(relatedSlug)).toBe(true);
       }
     }
   });
 
-  it("does not expose square-bracket placeholders in public copy", () => {
-    const publicPolicyCopy = storePolicies
+  it("does not expose square-bracket placeholders in supplied review copy", () => {
+    const policyReviewCopy = policyDrafts
       .flatMap((policy) => [
         policy.title,
         policy.description,
@@ -36,11 +41,14 @@ describe("client website content", () => {
       ])
       .join(" ");
 
-    expect(publicPolicyCopy).not.toMatch(/\[[A-Z][A-Z0-9 _/%-]*\]/);
+    expect(policyReviewCopy).not.toMatch(/\[[A-Z][A-Z0-9 _/%-]*\]/);
     expect(JSON.stringify(aboutUsCopy)).not.toMatch(/\[[A-Z][A-Z0-9 _/%-]*\]/);
   });
 
   it("supports filtering products entered as 925 sterling silver", () => {
     expect(filterConfig.metal).toContain("925 Sterling Silver");
+    const testRecords = [{ metal: "925 Sterling Silver" }, { metal: "18K Gold" }];
+
+    expect(filterByMetal(testRecords, ["925 Sterling Silver"])).toEqual([testRecords[0]]);
   });
 });

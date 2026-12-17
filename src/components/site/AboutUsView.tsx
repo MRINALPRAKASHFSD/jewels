@@ -1,16 +1,7 @@
 import { Link } from "@tanstack/react-router";
-import {
-  ArrowRight,
-  Coins,
-  CreditCard,
-  Gem,
-  MapPin,
-  RotateCcw,
-  ShieldCheck,
-  Truck,
-} from "lucide-react";
+import { ArrowRight, Coins, Gem } from "lucide-react";
 import { aboutUsCopy } from "@/data/content";
-import { storePolicies, type PolicySlug } from "@/data/policies";
+import { policyNavigation } from "@/data/policy-navigation";
 import { ClientReviewNotice } from "./ClientReviewNotice";
 import { PolicyLink } from "./PolicyPageView";
 import { Container, Reveal, SectionHeading, luxButton } from "./primitives";
@@ -19,13 +10,10 @@ const aboutNavigation = [
   { href: "#history", label: "Our history" },
   { href: "#people", label: "Our people" },
   { href: "#collections", label: "Collections" },
-  { href: "#assurances", label: "Shop with confidence" },
   { href: "#faqs", label: "FAQs" },
   { href: "#policies", label: "Policies" },
   { href: "#contact", label: "Contact" },
 ];
-
-const assuranceIcons = [RotateCcw, Gem, Truck, CreditCard] as const;
 
 export function AboutUsView() {
   return (
@@ -68,14 +56,20 @@ export function AboutUsView() {
       </section>
 
       <ClientReviewNotice>
-        Atharava is now the shared public brand. The 925 silver range must be entered through Admin
-        before this page can be treated as final. Policy and seller details remain under review.
+        Client review draft. Confirm the supplied 1989 Meerut Cantt history, Lt. Lokesh Babbar
+        attribution, and Mr. Atharava Babbar and Mr. Retesh Babbar names and co-founder roles before
+        publication. Confirm the current assortment against approved catalogue records and confirm
+        India delivery coverage with the client; 925 silver items must be added through Admin before
+        this page describes them as available.
       </ClientReviewNotice>
 
       <section aria-label="Atharava Jewels at a glance" className="py-0">
         <Container className="grid grid-cols-1 divide-y divide-border border-b border-border sm:grid-cols-3 sm:divide-x sm:divide-y-0">
           <Fact value="1989" label="The year our story began" />
-          <Fact value="Silver & Gold" label="The jewellery we offer today" />
+          <Fact
+            value="925 Sterling Silver"
+            label="Catalogue filter ready; add approved items through Admin"
+          />
           <Fact value="Meerut Cantt" label="Uttar Pradesh, India: where it all started" />
         </Container>
       </section>
@@ -123,10 +117,10 @@ export function AboutUsView() {
             <article className="surface-dark flex aspect-[4/5] flex-col justify-between p-5 sm:p-8">
               <Gem className="h-10 w-10 text-champagne" strokeWidth={1} aria-hidden="true" />
               <div>
-                <p className="eyebrow mb-3 text-champagne">Today</p>
-                <p className="font-display text-3xl sm:text-4xl">Silver & Gold</p>
+                <p className="eyebrow mb-3 text-champagne">Current range · confirm</p>
+                <p className="font-display text-3xl sm:text-4xl">Catalogue review</p>
                 <p className="mt-3 text-sm leading-relaxed text-muted-foreground">
-                  Jewellery available online across India.
+                  Verify assortment and delivery claims against approved records.
                 </p>
               </div>
             </article>
@@ -216,58 +210,14 @@ export function AboutUsView() {
         </Container>
       </section>
 
-      <section id="assurances" className="scroll-mt-24 py-20 lg:py-32">
-        <Container>
-          <SectionHeading
-            align="center"
-            eyebrow={aboutUsCopy.assurances.eyebrow}
-            title={aboutUsCopy.assurances.title}
-            intro={aboutUsCopy.assurances.intro}
-          />
-          <div className="mt-12 grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
-            {aboutUsCopy.assurances.items.map((item, index) => {
-              const Icon = assuranceIcons[index] ?? ShieldCheck;
-              return (
-                <div key={item.title} className="border border-border p-6 text-center sm:p-8">
-                  <Icon
-                    className="mx-auto h-8 w-8 text-champagne"
-                    strokeWidth={1}
-                    aria-hidden="true"
-                  />
-                  <h3 className="mt-5 font-display text-2xl">{item.title}</h3>
-                  <p className="mt-3 text-sm leading-relaxed text-muted-foreground">{item.body}</p>
-                </div>
-              );
-            })}
-          </div>
-          <div className="mt-10 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-            <PolicyCard
-              slug="shipping-delivery"
-              title="Delivery"
-              body="How orders are prepared, shipped and tracked."
-            />
-            <PolicyCard
-              slug="returns"
-              title="Returns & Exchanges"
-              body="The conditions and steps for returns, exchanges and refunds."
-            />
-            <PolicyCard
-              slug="terms"
-              title="Terms & Conditions"
-              body="The terms that apply when you shop with us."
-            />
-          </div>
-        </Container>
-      </section>
-
       <section className="surface-dark py-20 lg:py-28">
         <Container className="grid gap-10 lg:grid-cols-2 lg:items-center">
           <div>
             <p className="eyebrow mb-5 text-champagne">Shop the collections</p>
             <h2 className="font-display text-4xl sm:text-5xl">Find a Piece That Speaks to You</h2>
             <p className="mt-5 max-w-xl text-sm leading-7 text-muted-foreground">
-              From our legacy to your jewellery box. Browse our silver and gold collections and
-              discover something made to be worn, and kept.
+              Browse published jewellery. The supplied copy includes a 925 silver range; product
+              availability depends on approved listings added through Admin.
             </p>
           </div>
           <div className="lg:justify-self-end">
@@ -289,7 +239,7 @@ export function AboutUsView() {
             {aboutUsCopy.faqs.items.map((item) => {
               const policySlug = "policy" in item ? item.policy : undefined;
               const policy = policySlug
-                ? storePolicies.find((entry) => entry.slug === policySlug)
+                ? policyNavigation.find((entry) => entry.slug === policySlug)
                 : undefined;
               return (
                 <details key={item.question} className="group border-b border-border">
@@ -315,9 +265,9 @@ export function AboutUsView() {
 
       <section id="policies" className="scroll-mt-24 bg-secondary/50 py-20 lg:py-28">
         <Container>
-          <SectionHeading eyebrow="Policies" title="Clear terms, in one place." />
+          <SectionHeading eyebrow="Policy drafts" title="Awaiting client approval." />
           <ul className="mt-8 grid gap-x-8 gap-y-4 sm:grid-cols-2 lg:grid-cols-3">
-            {storePolicies.map((policy) => (
+            {policyNavigation.map((policy) => (
               <li key={policy.slug} className="border-t border-border py-4">
                 <PolicyLink slug={policy.slug} label={policy.title} />
               </li>
@@ -389,28 +339,6 @@ function CollectionCard({
       </div>
       <span className="mt-8 inline-flex items-center gap-2 eyebrow text-muted-foreground">
         Shop collection
-        <ArrowRight
-          className="h-4 w-4 transition-transform group-hover:translate-x-1"
-          aria-hidden="true"
-        />
-      </span>
-    </Link>
-  );
-}
-
-function PolicyCard({ slug, title, body }: { slug: PolicySlug; title: string; body: string }) {
-  return (
-    <Link
-      to="/policies/$slug"
-      params={{ slug }}
-      className="group flex flex-col justify-between gap-6 border-t-2 border-champagne bg-secondary/60 p-6 transition-colors hover:bg-secondary"
-    >
-      <div>
-        <h3 className="font-display text-2xl">{title}</h3>
-        <p className="mt-3 text-sm leading-6 text-muted-foreground">{body}</p>
-      </div>
-      <span className="inline-flex items-center gap-2 eyebrow text-muted-foreground">
-        Read the policy
         <ArrowRight
           className="h-4 w-4 transition-transform group-hover:translate-x-1"
           aria-hidden="true"
