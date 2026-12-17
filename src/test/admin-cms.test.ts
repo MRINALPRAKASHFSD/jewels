@@ -168,18 +168,20 @@ describe("admin CMS validation and operations", () => {
 
   it("keeps new products as drafts until images sync and exposes recovery after an upload failure", async () => {
     mock.state.responses["products:single"] = { data: { id: "created-product" }, error: null };
-    mock.state.upload.mockResolvedValue({ data: null, error: new Error("storage unavailable") });
-    const image = {
-      key: "new-image",
-      file: new File(["x"], "ring.webp", { type: "image/webp" }),
-      preview: "blob:qa",
+    mock.state.upload
+      .mockResolvedValueOnce({ data: { path: "uploads/admin/first.webp" }, error: null })
+      .mockResolvedValueOnce({ data: null, error: new Error("storage unavailable") });
+    const images = ["first.webp", "second.webp"].map((name, index) => ({
+      key: `new-image-${index}`,
+      file: new File(["x"], name, { type: "image/webp" }),
+      preview: `blob:qa-${index}`,
       alt: "Ring",
-    };
+    }));
 
     const error = await saveProduct(
       null,
       { ...validProduct(), status: "published" },
-      [image],
+      images,
       [],
     ).catch((reason) => reason);
 
@@ -191,6 +193,10 @@ describe("admin CMS validation and operations", () => {
       mock.state.operations.find((op) => op.table === "products" && op.action === "insert")
         ?.payload,
     ).toMatchObject({ status: "draft" });
+    expect(mock.state.upload).toHaveBeenCalledTimes(2);
+    expect(
+      mock.state.operations.some((op) => op.table === "product_images" && op.action === "insert"),
+    ).toBe(true);
     expect(
       mock.state.operations.some(
         (op) =>
@@ -202,7 +208,15 @@ describe("admin CMS validation and operations", () => {
   });
 
   it("publishes a new product only after its image sync succeeds", async () => {
-    await saveProduct(null, { ...validProduct(), status: "published" }, [], []);
+    const image = {
+      key: "new-image",
+      file: new File(["x"], "ring.webp", { type: "image/webp" }),
+      preview: "blob:qa",
+      alt: "Ring",
+    };
+
+    await saveProduct(null, { ...validProduct(), status: "published" }, [image], []);
+
     expect(
       mock.state.operations.find((op) => op.table === "products" && op.action === "insert")
         ?.payload,
@@ -215,6 +229,46 @@ describe("admin CMS validation and operations", () => {
           (op.payload as { status?: string } | undefined)?.status === "published",
       ),
     ).toBe(true);
+    expect(mock.state.upload).toHaveBeenCalledOnce();
+    expect(
+      mock.state.operations.some((op) => op.table === "product_images" && op.action === "insert"),
+    ).toBe(true);
+    expect(
+      mock.state.operations.find(
+        (op) =>
+          op.table === "products" &&
+          op.action === "update" &&
+          (op.payload as { status?: string } | undefined)?.status === "published",
+      ),
+    ).toBeDefined();
+  });
+
+  it("keeps ordinary edits on their existing error path when image sync fails", async () => {
+    mock.state.upload.mockResolvedValue({ data: null, error: new Error("storage unavailable") });
+    const image = {
+      key: "new-image",
+      file: new File(["x"], "ring.webp", { type: "image/webp" }),
+      preview: "blob:qa",
+      alt: "Ring",
+    };
+
+    const error = await saveProduct(
+      "existing-product",
+      { ...validProduct(), status: "published" },
+      [image],
+      [],
+    ).catch((reason) => reason);
+
+    expect(error).not.toBeInstanceOf(ProductSaveRecoveryError);
+    expect((error as Error).message).toContain("Couldn't upload");
+
+    expect(
+      mock.state.operations.some((op) => op.action === "insert" && op.table === "products"),
+    ).toBe(false);
+    expect(
+      mock.state.operations.find((op) => op.action === "update" && op.table === "products")
+        ?.payload,
+    ).toMatchObject({ status: "published" });
   });
 
   it("keeps a new product as a draft when the final publish update fails", async () => {
