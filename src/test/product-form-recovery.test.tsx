@@ -1,26 +1,40 @@
 import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-const mocks = vi.hoisted(() => ({
-  navigate: vi.fn(),
-  saveProduct: vi.fn(),
-  invalidateQueries: vi.fn(),
-  toastError: vi.fn(),
-}));
+type RecoveryMocks = {
+  navigate: ReturnType<typeof vi.fn>;
+  saveProduct: ReturnType<typeof vi.fn>;
+  invalidateQueries: ReturnType<typeof vi.fn>;
+  toastError: ReturnType<typeof vi.fn>;
+};
+type RecoveryGlobal = typeof globalThis & { __productFormRecoveryMocks?: RecoveryMocks };
 
-vi.mock("@tanstack/react-router", () => ({
-  Link: ({ children }: { children: React.ReactNode }) => <a>{children}</a>,
-  useNavigate: () => mocks.navigate,
-}));
+vi.mock("@tanstack/react-router", () => {
+  const root = globalThis as RecoveryGlobal;
+  const mocks = (root.__productFormRecoveryMocks ??= {
+    navigate: vi.fn(),
+    saveProduct: vi.fn(),
+    invalidateQueries: vi.fn(),
+    toastError: vi.fn(),
+  });
+  return {
+    Link: ({ children }: { children: React.ReactNode }) => <a>{children}</a>,
+    useNavigate: () => mocks.navigate,
+  };
+});
 
-vi.mock("@tanstack/react-query", () => ({
-  useQuery: () => ({ data: { categories: [], collections: [] } }),
-  useQueryClient: () => ({ invalidateQueries: mocks.invalidateQueries }),
-}));
+vi.mock("@tanstack/react-query", () => {
+  const mocks = (globalThis as RecoveryGlobal).__productFormRecoveryMocks!;
+  return {
+    useQuery: () => ({ data: { categories: [], collections: [] } }),
+    useQueryClient: () => ({ invalidateQueries: mocks.invalidateQueries }),
+  };
+});
 
-vi.mock("sonner", () => ({
-  toast: { error: mocks.toastError, success: vi.fn() },
-}));
+vi.mock("sonner", () => {
+  const mocks = (globalThis as RecoveryGlobal).__productFormRecoveryMocks!;
+  return { toast: { error: mocks.toastError, success: vi.fn() } };
+});
 
 vi.mock("@/components/admin/AdminUI", () => ({
   AdminPageHeader: ({ title, actions }: { title: string; actions: React.ReactNode }) => (
@@ -64,18 +78,53 @@ vi.mock("@/components/admin/cms-ui", () => ({
 vi.mock("@/components/admin/ImageManager", () => ({ ImageManager: () => null }));
 vi.mock("@/lib/admin/use-admin", () => ({ useAdminUser: () => ({ role: "admin" }) }));
 
-vi.mock("@/lib/admin/cms", async (importOriginal) => {
-  const actual = await importOriginal<typeof import("@/lib/admin/cms")>();
+vi.mock("@/lib/admin/cms", () => {
+  const mocks = (globalThis as RecoveryGlobal).__productFormRecoveryMocks!;
+  class ProductSaveRecoveryError extends Error {
+    constructor(
+      readonly productId: string,
+      message: string,
+    ) {
+      super(message);
+      this.name = "ProductSaveRecoveryError";
+    }
+  }
   return {
-    ...actual,
-    validateProduct: vi.fn(() => ({})),
-    slugTaken: vi.fn(async () => false),
+    emptyProduct: {
+      name: "",
+      slug: "",
+      description: "",
+      category_id: "",
+      collection_id: "",
+      price: "",
+      price_on_request: false,
+      metal: "",
+      stone: "",
+      weight: "",
+      dimensions: "",
+      certification: "",
+      care: "",
+      shipping: "",
+      is_featured: false,
+      is_new: false,
+      is_bestseller: false,
+      status: "draft",
+      availability: "in-stock",
+    },
+    fetchLookups: vi.fn(async () => ({ categories: [], collections: [] })),
+    ProductSaveRecoveryError,
     saveProduct: mocks.saveProduct,
+    slugify: (value: string) => value.toLowerCase().replace(/\s+/g, "-"),
+    slugTaken: vi.fn(async () => false),
+    validateProduct: vi.fn(() => ({})),
+    SLUG_RE: /^[a-z0-9]+(?:-[a-z0-9]+)*$/,
   };
 });
 
 import { ProductForm } from "@/components/admin/ProductForm";
 import { ProductSaveRecoveryError } from "@/lib/admin/cms";
+
+const mocks = (globalThis as RecoveryGlobal).__productFormRecoveryMocks!;
 
 describe("ProductForm save recovery", () => {
   beforeEach(() => {
