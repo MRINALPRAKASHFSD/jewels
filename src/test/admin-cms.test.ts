@@ -1,7 +1,7 @@
 /* eslint-disable @typescript-eslint/no-explicit-any */
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-const mock = vi.hoisted(() => {
+const createMock = () => {
   type Result = { data?: unknown; error?: unknown; count?: number | null };
   const state = {
     responses: {} as Record<string, Result>,
@@ -65,11 +65,13 @@ const mock = vi.hoisted(() => {
     storage: { from: vi.fn(() => ({ remove: state.remove, upload: state.upload })) },
   };
   return { state, supabase };
-});
+};
+
+const mock = createMock();
 
 vi.mock("@/integrations/supabase/client", () => ({ supabase: mock.supabase }));
 
-import {
+const {
   deleteMedia,
   emptyCategory,
   emptyProduct,
@@ -93,9 +95,9 @@ import {
   validateCollection,
   validatePrice,
   validateProduct,
-} from "@/lib/admin/cms";
-import { can } from "@/lib/admin/permissions";
-import { updateEnquiryStatus } from "@/lib/admin/data";
+} = await import("@/lib/admin/cms");
+const { can } = await import("@/lib/admin/permissions");
+const { updateEnquiryStatus } = await import("@/lib/admin/data");
 
 beforeEach(() => {
   mock.state.responses = {};
