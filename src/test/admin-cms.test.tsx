@@ -1,4 +1,14 @@
 /* eslint-disable @typescript-eslint/no-explicit-any */
+import { QueryClient, QueryClientProvider, useQuery } from "@tanstack/react-query";
+import {
+  createMemoryHistory,
+  createRootRoute,
+  createRoute,
+  createRouter,
+  Outlet,
+  RouterProvider,
+} from "@tanstack/react-router";
+import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 const createMock = () => {
@@ -61,8 +71,24 @@ const createMock = () => {
       return query;
     }),
     rpc: state.rpc,
-    auth: { getUser: vi.fn(async () => ({ data: { user: null }, error: null })) },
-    storage: { from: vi.fn(() => ({ remove: state.remove, upload: state.upload })) },
+    auth: {
+      getUser: vi.fn(
+        async (): Promise<{
+          data: { user: { id: string; email: string } | null };
+          error: null;
+        }> => ({ data: { user: null }, error: null }),
+      ),
+    },
+    storage: {
+      from: vi.fn(() => ({
+        remove: state.remove,
+        upload: state.upload,
+        createSignedUrls: vi.fn(async (paths: string[]) => ({
+          data: paths.map((path) => ({ path, signedUrl: `https://assets.test/${path}` })),
+          error: null,
+        })),
+      })),
+    },
   };
   return { state, supabase };
 };
@@ -77,6 +103,7 @@ const {
   emptyProduct,
   emptyCollection,
   pageRange,
+  getProduct,
   addEnquiryNote,
   saveCollection,
   saveLookbook,
@@ -97,6 +124,7 @@ const {
   validatePrice,
   validateProduct,
 } = await import("@/lib/admin/cms");
+const { ProductForm } = await import("@/components/admin/ProductForm");
 const { can } = await import("@/lib/admin/permissions");
 const { updateEnquiryStatus } = await import("@/lib/admin/data");
 
@@ -121,6 +149,153 @@ const validProduct = () => ({
 });
 
 describe("admin CMS validation and operations", () => {
+  it("routes an upload-failed publish to the saved draft and loads it for recovery", async () => {
+    mock.state.responses["products:single"] = { data: { id: "saved-draft-42" }, error: null };
+    mock.state.responses["products:select"] = {
+      data: {
+        id: "saved-draft-42",
+        name: "925 Silver Ring",
+        slug: "925-silver-ring",
+        description: null,
+        category_id: null,
+        collection_id: null,
+        price: 1250.5,
+        price_on_request: false,
+        metal: "925 Sterling Silver",
+        stone: null,
+        weight: null,
+        dimensions: null,
+        certification: null,
+        care: null,
+        shipping: null,
+        is_featured: false,
+        is_new: false,
+        is_bestseller: false,
+        status: "draft",
+        availability: "in-stock",
+        product_images: [
+          {
+            id: "saved-image-1",
+            image_url:
+              "https://assets.test/storage/v1/object/public/products/uploads/admin/first.webp",
+            storage_path: "uploads/admin/first.webp",
+            alt_text: "Ring",
+            sort_order: 0,
+            is_primary: true,
+          },
+        ],
+      },
+      error: null,
+    };
+    mock.state.upload
+      .mockResolvedValueOnce({ data: { path: "uploads/admin/first.webp" }, error: null })
+      .mockResolvedValueOnce({ data: null, error: new Error("storage unavailable") });
+    const rootRoute = createRootRoute({ component: () => <Outlet /> });
+    const adminRoute = createRoute({
+      getParentRoute: () => rootRoute,
+      path: "/admin",
+      beforeLoad: () => ({
+        admin: {
+          status: "ok" as const,
+          userId: "qa-staff",
+          email: "qa@example.com",
+          name: "QA Staff",
+          role: "admin" as const,
+        },
+      }),
+      component: () => <Outlet />,
+    });
+    const newProductRoute = createRoute({
+      getParentRoute: () => adminRoute,
+      path: "/products/new",
+      component: () => (
+        <ProductForm
+          id={null}
+          initial={{ ...validProduct(), status: "published" }}
+          initialImages={[
+            {
+              key: "new-image-1",
+              file: new File(["one"], "first.webp", { type: "image/webp" }),
+              preview: "blob:qa-first",
+              alt: "Ring",
+            },
+            {
+              key: "new-image-2",
+              file: new File(["two"], "second.webp", { type: "image/webp" }),
+              preview: "blob:qa-second",
+              alt: "Ring",
+            },
+          ]}
+        />
+      ),
+    });
+    const RecoveryEditProductRoute = () => {
+      const { id } = editProductRoute.useParams();
+      const { data, isLoading } = useQuery({
+        queryKey: ["admin", "product-edit", id],
+        queryFn: () => getProduct(id),
+        retry: false,
+      });
+      if (isLoading) return <p>Loading saved draft…</p>;
+      return data ? (
+        <ProductForm id={data.id} initial={data.values} initialImages={data.images} />
+      ) : (
+        <p>Saved draft unavailable</p>
+      );
+    };
+    const editProductRoute = createRoute({
+      getParentRoute: () => adminRoute,
+      path: "/products/$id/edit",
+      component: RecoveryEditProductRoute,
+    });
+    const router = createRouter({
+      routeTree: rootRoute.addChildren([
+        adminRoute.addChildren([newProductRoute, editProductRoute]),
+      ]),
+      history: createMemoryHistory({ initialEntries: ["/admin/products/new"] }),
+    });
+    const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    const priorScrollTo = Object.getOwnPropertyDescriptor(globalThis, "scrollTo");
+    Object.defineProperty(globalThis, "scrollTo", { configurable: true, value: () => {} });
+
+    try {
+      render(
+        <QueryClientProvider client={queryClient}>
+          <RouterProvider router={router} />
+        </QueryClientProvider>,
+      );
+
+      fireEvent.click(
+        (await screen.findAllByRole("button", { name: "Save & keep published" }))[0]!,
+      );
+
+      await waitFor(() => {
+        expect(router.state.location.pathname).toBe("/admin/products/saved-draft-42/edit");
+        expect(screen.getByDisplayValue("925 Silver Ring")).toBeTruthy();
+        expect(screen.getByText("Status: draft")).toBeTruthy();
+        expect(screen.getByAltText("Ring")).toBeTruthy();
+      });
+      expect(mock.state.upload).toHaveBeenCalledTimes(2);
+      expect(
+        mock.state.operations.find((op) => op.table === "products" && op.action === "insert")
+          ?.payload,
+      ).toMatchObject({ status: "draft" });
+      expect(
+        mock.state.operations.some(
+          (op) =>
+            op.table === "products" &&
+            op.action === "update" &&
+            (op.payload as { status?: string } | undefined)?.status === "published",
+        ),
+      ).toBe(false);
+    } finally {
+      cleanup();
+      queryClient.clear();
+      if (priorScrollTo) Object.defineProperty(globalThis, "scrollTo", priorScrollTo);
+      else delete (globalThis as { scrollTo?: unknown }).scrollTo;
+    }
+  });
+
   it("accepts positive INR values up to the schema precision and rejects malformed amounts", () => {
     expect(validatePrice("1250.50")).toBeNull();
     expect(validatePrice("9999999999.99")).toBeNull();
