@@ -1,4 +1,14 @@
 /* eslint-disable @typescript-eslint/no-explicit-any */
+import { QueryClient, QueryClientProvider, useQuery } from "@tanstack/react-query";
+import {
+  createMemoryHistory,
+  createRootRoute,
+  createRoute,
+  createRouter,
+  Outlet,
+  RouterProvider,
+} from "@tanstack/react-router";
+import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 const createMock = () => {
@@ -61,8 +71,24 @@ const createMock = () => {
       return query;
     }),
     rpc: state.rpc,
-    auth: { getUser: vi.fn(async () => ({ data: { user: null }, error: null })) },
-    storage: { from: vi.fn(() => ({ remove: state.remove, upload: state.upload })) },
+    auth: {
+      getUser: vi.fn(
+        async (): Promise<{
+          data: { user: { id: string; email: string } | null };
+          error: null;
+        }> => ({ data: { user: null }, error: null }),
+      ),
+    },
+    storage: {
+      from: vi.fn(() => ({
+        remove: state.remove,
+        upload: state.upload,
+        createSignedUrls: vi.fn(async (paths: string[]) => ({
+          data: paths.map((path) => ({ path, signedUrl: `https://assets.test/${path}` })),
+          error: null,
+        })),
+      })),
+    },
   };
   return { state, supabase };
 };
@@ -77,6 +103,7 @@ const {
   emptyProduct,
   emptyCollection,
   pageRange,
+  getProduct,
   addEnquiryNote,
   saveCollection,
   saveLookbook,
@@ -86,6 +113,7 @@ const {
   uploadImage,
   validateImage,
   publishContent,
+  ProductSaveRecoveryError,
   reorderLookbook,
   saveContentDraft,
   saveProduct,
@@ -96,6 +124,7 @@ const {
   validatePrice,
   validateProduct,
 } = await import("@/lib/admin/cms");
+const { ProductForm } = await import("@/components/admin/ProductForm");
 const { can } = await import("@/lib/admin/permissions");
 const { updateEnquiryStatus } = await import("@/lib/admin/data");
 
@@ -120,6 +149,153 @@ const validProduct = () => ({
 });
 
 describe("admin CMS validation and operations", () => {
+  it("routes an upload-failed publish to the saved draft and loads it for recovery", async () => {
+    mock.state.responses["products:single"] = { data: { id: "saved-draft-42" }, error: null };
+    mock.state.responses["products:select"] = {
+      data: {
+        id: "saved-draft-42",
+        name: "925 Silver Ring",
+        slug: "925-silver-ring",
+        description: null,
+        category_id: null,
+        collection_id: null,
+        price: 1250.5,
+        price_on_request: false,
+        metal: "925 Sterling Silver",
+        stone: null,
+        weight: null,
+        dimensions: null,
+        certification: null,
+        care: null,
+        shipping: null,
+        is_featured: false,
+        is_new: false,
+        is_bestseller: false,
+        status: "draft",
+        availability: "in-stock",
+        product_images: [
+          {
+            id: "saved-image-1",
+            image_url:
+              "https://assets.test/storage/v1/object/public/products/uploads/admin/first.webp",
+            storage_path: "uploads/admin/first.webp",
+            alt_text: "Ring",
+            sort_order: 0,
+            is_primary: true,
+          },
+        ],
+      },
+      error: null,
+    };
+    mock.state.upload
+      .mockResolvedValueOnce({ data: { path: "uploads/admin/first.webp" }, error: null })
+      .mockResolvedValueOnce({ data: null, error: new Error("storage unavailable") });
+    const rootRoute = createRootRoute({ component: () => <Outlet /> });
+    const adminRoute = createRoute({
+      getParentRoute: () => rootRoute,
+      path: "/admin",
+      beforeLoad: () => ({
+        admin: {
+          status: "ok" as const,
+          userId: "qa-staff",
+          email: "qa@example.com",
+          name: "QA Staff",
+          role: "admin" as const,
+        },
+      }),
+      component: () => <Outlet />,
+    });
+    const newProductRoute = createRoute({
+      getParentRoute: () => adminRoute,
+      path: "/products/new",
+      component: () => (
+        <ProductForm
+          id={null}
+          initial={{ ...validProduct(), status: "published" }}
+          initialImages={[
+            {
+              key: "new-image-1",
+              file: new File(["one"], "first.webp", { type: "image/webp" }),
+              preview: "blob:qa-first",
+              alt: "Ring",
+            },
+            {
+              key: "new-image-2",
+              file: new File(["two"], "second.webp", { type: "image/webp" }),
+              preview: "blob:qa-second",
+              alt: "Ring",
+            },
+          ]}
+        />
+      ),
+    });
+    const RecoveryEditProductRoute = () => {
+      const { id } = editProductRoute.useParams();
+      const { data, isLoading } = useQuery({
+        queryKey: ["admin", "product-edit", id],
+        queryFn: () => getProduct(id),
+        retry: false,
+      });
+      if (isLoading) return <p>Loading saved draft…</p>;
+      return data ? (
+        <ProductForm id={data.id} initial={data.values} initialImages={data.images} />
+      ) : (
+        <p>Saved draft unavailable</p>
+      );
+    };
+    const editProductRoute = createRoute({
+      getParentRoute: () => adminRoute,
+      path: "/products/$id/edit",
+      component: RecoveryEditProductRoute,
+    });
+    const router = createRouter({
+      routeTree: rootRoute.addChildren([
+        adminRoute.addChildren([newProductRoute, editProductRoute]),
+      ]),
+      history: createMemoryHistory({ initialEntries: ["/admin/products/new"] }),
+    });
+    const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    const priorScrollTo = Object.getOwnPropertyDescriptor(globalThis, "scrollTo");
+    Object.defineProperty(globalThis, "scrollTo", { configurable: true, value: () => {} });
+
+    try {
+      render(
+        <QueryClientProvider client={queryClient}>
+          <RouterProvider router={router} />
+        </QueryClientProvider>,
+      );
+
+      fireEvent.click(
+        (await screen.findAllByRole("button", { name: "Save & keep published" }))[0]!,
+      );
+
+      await waitFor(() => {
+        expect(router.state.location.pathname).toBe("/admin/products/saved-draft-42/edit");
+        expect(screen.getByDisplayValue("925 Silver Ring")).toBeTruthy();
+        expect(screen.getByText("Status: draft")).toBeTruthy();
+        expect(screen.getByAltText("Ring")).toBeTruthy();
+      });
+      expect(mock.state.upload).toHaveBeenCalledTimes(2);
+      expect(
+        mock.state.operations.find((op) => op.table === "products" && op.action === "insert")
+          ?.payload,
+      ).toMatchObject({ status: "draft" });
+      expect(
+        mock.state.operations.some(
+          (op) =>
+            op.table === "products" &&
+            op.action === "update" &&
+            (op.payload as { status?: string } | undefined)?.status === "published",
+        ),
+      ).toBe(false);
+    } finally {
+      cleanup();
+      queryClient.clear();
+      if (priorScrollTo) Object.defineProperty(globalThis, "scrollTo", priorScrollTo);
+      else delete (globalThis as { scrollTo?: unknown }).scrollTo;
+    }
+  });
+
   it("accepts positive INR values up to the schema precision and rejects malformed amounts", () => {
     expect(validatePrice("1250.50")).toBeNull();
     expect(validatePrice("9999999999.99")).toBeNull();
@@ -163,6 +339,130 @@ describe("admin CMS validation and operations", () => {
         .filter((operation) => operation.table === "products" && operation.action === "update")
         .map((operation) => operation.payload),
     ).toContainEqual({ status: "published" });
+  });
+
+  it("keeps new products as drafts until images sync and exposes recovery after an upload failure", async () => {
+    mock.state.responses["products:single"] = { data: { id: "created-product" }, error: null };
+    mock.state.upload
+      .mockResolvedValueOnce({ data: { path: "uploads/admin/first.webp" }, error: null })
+      .mockResolvedValueOnce({ data: null, error: new Error("storage unavailable") });
+    const images = ["first.webp", "second.webp"].map((name, index) => ({
+      key: `new-image-${index}`,
+      file: new File(["x"], name, { type: "image/webp" }),
+      preview: `blob:qa-${index}`,
+      alt: "Ring",
+    }));
+
+    const error = await saveProduct(
+      null,
+      { ...validProduct(), status: "published" },
+      images,
+      [],
+    ).catch((reason) => reason);
+
+    expect(error).toBeInstanceOf(ProductSaveRecoveryError);
+    const recovery = error as Error & { productId: string };
+    expect(recovery.productId).toBe("created-product");
+    expect(recovery.message).toContain("saved as a draft");
+    expect(
+      mock.state.operations.find((op) => op.table === "products" && op.action === "insert")
+        ?.payload,
+    ).toMatchObject({ status: "draft" });
+    expect(mock.state.upload).toHaveBeenCalledTimes(2);
+    expect(
+      mock.state.operations.some((op) => op.table === "product_images" && op.action === "insert"),
+    ).toBe(true);
+    expect(
+      mock.state.operations.some(
+        (op) =>
+          op.table === "products" &&
+          op.action === "update" &&
+          (op.payload as { status?: string } | undefined)?.status === "published",
+      ),
+    ).toBe(false);
+  });
+
+  it("publishes a new product only after its image sync succeeds", async () => {
+    const image = {
+      key: "new-image",
+      file: new File(["x"], "ring.webp", { type: "image/webp" }),
+      preview: "blob:qa",
+      alt: "Ring",
+    };
+
+    await saveProduct(null, { ...validProduct(), status: "published" }, [image], []);
+
+    expect(
+      mock.state.operations.find((op) => op.table === "products" && op.action === "insert")
+        ?.payload,
+    ).toMatchObject({ status: "draft" });
+    expect(
+      mock.state.operations.some(
+        (op) =>
+          op.table === "products" &&
+          op.action === "update" &&
+          (op.payload as { status?: string } | undefined)?.status === "published",
+      ),
+    ).toBe(true);
+    expect(mock.state.upload).toHaveBeenCalledOnce();
+    expect(
+      mock.state.operations.some((op) => op.table === "product_images" && op.action === "insert"),
+    ).toBe(true);
+    expect(
+      mock.state.operations.find(
+        (op) =>
+          op.table === "products" &&
+          op.action === "update" &&
+          (op.payload as { status?: string } | undefined)?.status === "published",
+      ),
+    ).toBeDefined();
+  });
+
+  it("keeps ordinary edits on their existing error path when image sync fails", async () => {
+    mock.state.upload.mockResolvedValue({ data: null, error: new Error("storage unavailable") });
+    const image = {
+      key: "new-image",
+      file: new File(["x"], "ring.webp", { type: "image/webp" }),
+      preview: "blob:qa",
+      alt: "Ring",
+    };
+
+    const error = await saveProduct(
+      "existing-product",
+      { ...validProduct(), status: "published" },
+      [image],
+      [],
+    ).catch((reason) => reason);
+
+    expect(error).not.toBeInstanceOf(ProductSaveRecoveryError);
+    expect((error as Error).message).toContain("Couldn't upload");
+
+    expect(
+      mock.state.operations.some((op) => op.action === "insert" && op.table === "products"),
+    ).toBe(false);
+    expect(
+      mock.state.operations.find((op) => op.action === "update" && op.table === "products")
+        ?.payload,
+    ).toMatchObject({ status: "published" });
+  });
+
+  it("keeps a new product as a draft when the final publish update fails", async () => {
+    mock.state.responses["products:update"] = {
+      data: null,
+      error: new Error("permission denied"),
+    };
+
+    const error = await saveProduct(null, { ...validProduct(), status: "published" }, [], []).catch(
+      (reason) => reason,
+    );
+
+    expect(error).toBeInstanceOf(ProductSaveRecoveryError);
+    expect((error as Error & { productId: string }).productId).toBe("new-id");
+    expect((error as Error).message).toContain("publishing failed");
+    expect(
+      mock.state.operations.find((op) => op.table === "products" && op.action === "insert")
+        ?.payload,
+    ).toMatchObject({ status: "draft" });
   });
 
   it("rejects invalid category and collection slugs and sort orders", () => {
