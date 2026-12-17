@@ -35,9 +35,11 @@ export const Route = createFileRoute("/_site/jewellery/$slug")({
   },
   head: ({ loaderData }) => {
     if (!loaderData)
-      return { meta: [{ title: "Unavailable — Élan" }, { name: "robots", content: "noindex" }] };
+      return {
+        meta: [{ title: "Unavailable — Atharava Jewels" }, { name: "robots", content: "noindex" }],
+      };
     const p = loaderData.product;
-    const title = `${p.name} | Élan Jewellery`;
+    const title = p.name + " | Atharava Jewels";
     const description =
       `Discover the ${p.name}, crafted in ${p.metal}${p.stone !== "Other" ? ` with ${p.stone.toLowerCase()}` : ""}. ${p.description.split(".")[0]}.`.slice(
         0,
@@ -60,7 +62,7 @@ export const Route = createFileRoute("/_site/jewellery/$slug")({
             "@type": "Product",
             name: p.name,
             description: p.description,
-            brand: { "@type": "Brand", name: "Élan" },
+            brand: { "@type": "Brand", name: "Atharava Jewels" },
             category: getCategoryLabel(p.category),
             material: p.metal,
             ...(p.price !== null && {
@@ -123,8 +125,8 @@ function ProductPage() {
         <p>{p.care}</p>
       ) : (
         <p>
-          Store separately in the Élan pouch provided. Remove before swimming or applying perfume.
-          Clean gently with a soft, dry cloth; we offer complimentary cleaning at the atelier.
+          Store separately. Remove before swimming or applying perfume, and clean gently with a
+          soft, dry cloth.
         </p>
       ),
     },

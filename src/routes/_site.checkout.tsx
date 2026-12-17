@@ -29,7 +29,7 @@ const searchSchema = z.object({
 export const Route = createFileRoute("/_site/checkout")({
   validateSearch: searchSchema,
   head: () => ({
-    meta: [{ title: "Secure Checkout | Élan Jewellery" }, { name: "robots", content: "noindex" }],
+    meta: [{ title: "Secure Checkout | Atharava Jewels" }, { name: "robots", content: "noindex" }],
   }),
   component: CheckoutPage,
 });

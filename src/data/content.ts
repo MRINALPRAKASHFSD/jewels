@@ -31,10 +31,12 @@ export const homeCopy = {
   signature: { eyebrow: "Signature Pieces", title: "A study in proportion, light and detail." },
   story: {
     eyebrow: "Our Story",
-    title: "Jewellery is not simply worn. It becomes part of the moments we choose to remember.",
-    body: "Each Élan piece begins as a single drawing and ends in the hands of the master who made it. We work in small numbers, with ethically sourced gold and stones chosen one by one — so that what you wear carries the patience it was made with.",
+    title: "A Story That Began With Silver Coins",
+    body: "The supplied client copy says Lt. Lokesh Babbar opened a small shop in Meerut Cantt in 1989, offering silver coins. Confirm this history and the current assortment before publication; 925 silver products must be added through Admin before they are described as available.",
   },
   quote: ["Some pieces are worn.", "Some pieces become memories."],
+  // Existing homepage process claims; they are not supported by the supplied About files and
+  // need client confirmation before being treated as verified business facts.
   craft: {
     eyebrow: "Craftsmanship",
     title: "Where every detail has a purpose.",
@@ -66,6 +68,7 @@ export const homeCopy = {
     ] as const,
   },
   lookbook: { eyebrow: "The Lookbook", title: "Stories told in light, form and detail." },
+  // Client confirmation required for atelier availability and the response-time representation.
   appointment: {
     eyebrow: "Private Appointments",
     title: "Find your piece",
@@ -75,6 +78,99 @@ export const homeCopy = {
     cta: "Book an Appointment",
   },
 };
+
+// Client-supplied About Us content. Keep editorial copy here so the page can
+// move to a CMS later without coupling the source material to its layout.
+export const aboutUsCopy = {
+  meta: {
+    title: "About Us | Atharava Jewels — Review Draft",
+    description:
+      "Client-supplied history, names, product assortment and service claims await confirmation.",
+  },
+  hero: {
+    eyebrow: "About Atharava Jewels",
+    title: "Some Legacies Begin Small. Ours Began in Silver.",
+    intro:
+      "The supplied client story traces Atharava from a small Meerut Cantt shop to a jewellery business. Confirm the history, roles and current product range before publication.",
+  },
+  history: {
+    eyebrow: "Our history",
+    title: "A Story That Began With Silver Coins",
+    opening:
+      "In 1989, Lt. Lokesh Babbar opened a small shop in Meerut Cantt, Uttar Pradesh, with one simple offering: silver coins.",
+    body: "The supplied client copy says the business grew from the shop and now deals in silver and gold. Confirm this history and current product availability before publication.",
+    close:
+      "Much has changed since that first day. What hasn't is where we come from, and the trust that has carried us here.",
+    timeline: [
+      {
+        year: "1989",
+        text: "Lt. Lokesh Babbar opens a small shop in Meerut Cantt, offering silver coins.",
+      },
+      {
+        year: "Current range · confirm",
+        text: "The supplied copy describes silver and gold jewellery. Approved 925 silver products must be added through Admin before being represented as available.",
+      },
+    ],
+    quote: "From silver coins to a world of jewellery, ours is a journey that continues to unfold.",
+  },
+  people: {
+    eyebrow: "Our people",
+    title: "The People Behind the Name",
+    intro:
+      "The client-supplied copy names a founder and two co-founders. Confirm these roles and approve any biographies before publication.",
+    founder: {
+      name: "Lt. Lokesh Babbar",
+      role: "Founder",
+      bio: "The supplied copy says he opened a small shop in Meerut Cantt in 1989, offering silver coins.",
+    },
+    coFounders: [
+      { name: "Mr. Atharava Babbar", role: "Co-founder" },
+      { name: "Mr. Retesh Babbar", role: "Co-founder" },
+    ],
+  },
+  collections: {
+    eyebrow: "What we offer",
+    title: "Silver Where We Began. Gold Where We've Grown.",
+    intro:
+      "The client-supplied About draft describes silver and gold jewellery. Confirm the current assortment; add approved 925 silver products through Admin before showing them as available.",
+    valuesTitle: "What We Carry Forward",
+    values: [
+      {
+        title: "Rooted in Silver",
+        body: "The supplied history says the first shop offered silver coins. Confirm this account before publication.",
+      },
+      {
+        title: "Shaped by Trust",
+        body: "Client-supplied brand language; confirm before publication.",
+      },
+      {
+        title: "Close to What We Know",
+        body: "The supplied About copy describes silver and gold as the focus; confirm against the approved catalogue.",
+      },
+    ],
+  },
+  faqs: {
+    eyebrow: "FAQs",
+    title: "Your Questions, Answered",
+    intro: "Can't find what you're looking for? Get in touch and we'll be happy to help.",
+    items: [
+      {
+        question: "When and where did Atharava Jewels begin?",
+        answer:
+          "Atharava Jewels began in 1989, when Lt. Lokesh Babbar opened a small shop in Meerut Cantt, Uttar Pradesh, selling silver coins.",
+      },
+      {
+        question: "Who is behind Atharava Jewels?",
+        answer:
+          "Atharava Jewels was founded by Lt. Lokesh Babbar. Mr. Atharava Babbar and Mr. Retesh Babbar are its co-founders.",
+      },
+    ],
+  },
+  contact: {
+    heading: "Contact us",
+    body: "Can't find what you're looking for? Get in touch and we'll be happy to help.",
+  },
+} as const;
 
 // WhatsApp message templates. The number itself lives in site_settings (key: whatsapp_number).
 export const whatsapp = {

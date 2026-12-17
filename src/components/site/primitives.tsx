@@ -153,7 +153,7 @@ export function ImageReveal({
           role="img"
           aria-label={alt}
         >
-          <span className="wordmark text-xs text-muted-foreground/60">Élan</span>
+          <span className="wordmark text-xs text-muted-foreground/60">Atharava</span>
         </div>
       )}
     </motion.div>

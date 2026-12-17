@@ -79,14 +79,17 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
     meta: [
       { charSet: "utf-8" },
       { name: "viewport", content: "width=device-width, initial-scale=1" },
-      { title: "Élan — Fine Jewellery" },
+      { title: "Atharava Jewels — Fine Jewellery" },
       {
         name: "description",
-        content: "Élan is a house of fine jewellery — modern Indian elegance.",
+        content: "Discover the story and jewellery of Atharava Jewels.",
       },
-      { name: "author", content: "Élan" },
-      { property: "og:title", content: "Élan — Fine Jewellery" },
-      { property: "og:description", content: "Modern Indian elegance in gold, diamond and pearl." },
+      { name: "author", content: "Atharava Jewels" },
+      { property: "og:title", content: "Atharava Jewels — Fine Jewellery" },
+      {
+        property: "og:description",
+        content: "Discover the story and jewellery of Atharava Jewels.",
+      },
       { property: "og:type", content: "website" },
       { name: "twitter:card", content: "summary_large_image" },
     ],

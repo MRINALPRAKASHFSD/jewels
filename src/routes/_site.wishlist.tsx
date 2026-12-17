@@ -9,10 +9,10 @@ import { useWishlist } from "@/lib/wishlist";
 export const Route = createFileRoute("/_site/wishlist")({
   head: () => ({
     meta: [
-      { title: "Wishlist — Élan Fine Jewellery" },
-      { name: "description", content: "The Élan pieces you have saved." },
-      { property: "og:title", content: "Wishlist — Élan Fine Jewellery" },
-      { property: "og:description", content: "The Élan pieces you have saved." },
+      { title: "Wishlist — Atharava Jewels" },
+      { name: "description", content: "The Atharava Jewels pieces you have saved." },
+      { property: "og:title", content: "Wishlist — Atharava Jewels" },
+      { property: "og:description", content: "The Atharava Jewels pieces you have saved." },
       { name: "robots", content: "noindex" },
     ],
   }),

@@ -13,6 +13,7 @@ import { Route as SiteRouteImport } from './routes/_site'
 import { Route as AdminRouteImport } from './routes/admin'
 import { Route as SiteIndexRouteImport } from './routes/_site.index'
 import { Route as SiteAboutRouteImport } from './routes/_site.about'
+import { Route as SiteAboutUsRouteImport } from './routes/_site.about-us'
 import { Route as SiteCheckoutRouteImport } from './routes/_site.checkout'
 import { Route as SiteCollectionsRouteImport } from './routes/_site.collections'
 import { Route as SiteContactRouteImport } from './routes/_site.contact'
@@ -32,6 +33,7 @@ import { Route as AdminResetPasswordRouteImport } from './routes/admin_.reset-pa
 import { Route as SiteCheckoutReturnRouteImport } from './routes/_site.checkout.return'
 import { Route as SiteJewelleryIndexRouteImport } from './routes/_site.jewellery.index'
 import { Route as SiteJewellerySlugRouteImport } from './routes/_site.jewellery.$slug'
+import { Route as SitePoliciesSlugRouteImport } from './routes/_site.policies.$slug'
 import { Route as AdminCollectionsIndexRouteImport } from './routes/admin.collections.index'
 import { Route as AdminCollectionsIdRouteImport } from './routes/admin.collections.$id'
 import { Route as AdminCollectionsNewRouteImport } from './routes/admin.collections.new'
@@ -59,6 +61,11 @@ const SiteIndexRoute = SiteIndexRouteImport.update({
 const SiteAboutRoute = SiteAboutRouteImport.update({
   id: '/about',
   path: '/about',
+  getParentRoute: () => SiteRoute,
+} as any)
+const SiteAboutUsRoute = SiteAboutUsRouteImport.update({
+  id: '/about-us',
+  path: '/about-us',
   getParentRoute: () => SiteRoute,
 } as any)
 const SiteCheckoutRoute = SiteCheckoutRouteImport.update({
@@ -156,6 +163,11 @@ const SiteJewellerySlugRoute = SiteJewellerySlugRouteImport.update({
   path: '/jewellery/$slug',
   getParentRoute: () => SiteRoute,
 } as any)
+const SitePoliciesSlugRoute = SitePoliciesSlugRouteImport.update({
+  id: '/policies/$slug',
+  path: '/policies/$slug',
+  getParentRoute: () => SiteRoute,
+} as any)
 const AdminCollectionsIndexRoute = AdminCollectionsIndexRouteImport.update({
   id: '/collections/',
   path: '/collections/',
@@ -206,6 +218,7 @@ export interface FileRoutesByFullPath {
   '/': typeof SiteIndexRoute
   '/admin': typeof AdminRouteWithChildren
   '/about': typeof SiteAboutRoute
+  '/about-us': typeof SiteAboutUsRoute
   '/checkout': typeof SiteCheckoutRouteWithChildren
   '/collections': typeof SiteCollectionsRoute
   '/contact': typeof SiteContactRoute
@@ -224,6 +237,7 @@ export interface FileRoutesByFullPath {
   '/admin/': typeof AdminIndexRoute
   '/checkout/return': typeof SiteCheckoutReturnRoute
   '/jewellery/$slug': typeof SiteJewellerySlugRoute
+  '/policies/$slug': typeof SitePoliciesSlugRoute
   '/admin/collections/$id': typeof AdminCollectionsIdRoute
   '/admin/collections/new': typeof AdminCollectionsNewRoute
   '/admin/enquiries/$id': typeof AdminEnquiriesIdRoute
@@ -237,6 +251,7 @@ export interface FileRoutesByFullPath {
 }
 export interface FileRoutesByTo {
   '/about': typeof SiteAboutRoute
+  '/about-us': typeof SiteAboutUsRoute
   '/checkout': typeof SiteCheckoutRouteWithChildren
   '/collections': typeof SiteCollectionsRoute
   '/contact': typeof SiteContactRoute
@@ -256,6 +271,7 @@ export interface FileRoutesByTo {
   '/admin': typeof AdminIndexRoute
   '/checkout/return': typeof SiteCheckoutReturnRoute
   '/jewellery/$slug': typeof SiteJewellerySlugRoute
+  '/policies/$slug': typeof SitePoliciesSlugRoute
   '/admin/collections/$id': typeof AdminCollectionsIdRoute
   '/admin/collections/new': typeof AdminCollectionsNewRoute
   '/admin/enquiries/$id': typeof AdminEnquiriesIdRoute
@@ -272,6 +288,7 @@ export interface FileRoutesById {
   '/_site': typeof SiteRouteWithChildren
   '/admin': typeof AdminRouteWithChildren
   '/_site/about': typeof SiteAboutRoute
+  '/_site/about-us': typeof SiteAboutUsRoute
   '/_site/checkout': typeof SiteCheckoutRouteWithChildren
   '/_site/collections': typeof SiteCollectionsRoute
   '/_site/contact': typeof SiteContactRoute
@@ -291,6 +308,7 @@ export interface FileRoutesById {
   '/admin/': typeof AdminIndexRoute
   '/_site/checkout/return': typeof SiteCheckoutReturnRoute
   '/_site/jewellery/$slug': typeof SiteJewellerySlugRoute
+  '/_site/policies/$slug': typeof SitePoliciesSlugRoute
   '/admin/collections/$id': typeof AdminCollectionsIdRoute
   '/admin/collections/new': typeof AdminCollectionsNewRoute
   '/admin/enquiries/$id': typeof AdminEnquiriesIdRoute
@@ -308,6 +326,7 @@ export interface FileRouteTypes {
     | '/'
     | '/admin'
     | '/about'
+    | '/about-us'
     | '/checkout'
     | '/collections'
     | '/contact'
@@ -326,6 +345,7 @@ export interface FileRouteTypes {
     | '/admin/'
     | '/checkout/return'
     | '/jewellery/$slug'
+    | '/policies/$slug'
     | '/admin/collections/$id'
     | '/admin/collections/new'
     | '/admin/enquiries/$id'
@@ -339,6 +359,7 @@ export interface FileRouteTypes {
   fileRoutesByTo: FileRoutesByTo
   to:
     | '/about'
+    | '/about-us'
     | '/checkout'
     | '/collections'
     | '/contact'
@@ -358,6 +379,7 @@ export interface FileRouteTypes {
     | '/admin'
     | '/checkout/return'
     | '/jewellery/$slug'
+    | '/policies/$slug'
     | '/admin/collections/$id'
     | '/admin/collections/new'
     | '/admin/enquiries/$id'
@@ -373,6 +395,7 @@ export interface FileRouteTypes {
     | '/_site'
     | '/admin'
     | '/_site/about'
+    | '/_site/about-us'
     | '/_site/checkout'
     | '/_site/collections'
     | '/_site/contact'
@@ -392,6 +415,7 @@ export interface FileRouteTypes {
     | '/admin/'
     | '/_site/checkout/return'
     | '/_site/jewellery/$slug'
+    | '/_site/policies/$slug'
     | '/admin/collections/$id'
     | '/admin/collections/new'
     | '/admin/enquiries/$id'
@@ -440,6 +464,13 @@ declare module '@tanstack/react-router' {
       path: '/about'
       fullPath: '/about'
       preLoaderRoute: typeof SiteAboutRouteImport
+      parentRoute: typeof SiteRoute
+    }
+    '/_site/about-us': {
+      id: '/_site/about-us'
+      path: '/about-us'
+      fullPath: '/about-us'
+      preLoaderRoute: typeof SiteAboutUsRouteImport
       parentRoute: typeof SiteRoute
     }
     '/_site/checkout': {
@@ -575,6 +606,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof SiteJewellerySlugRouteImport
       parentRoute: typeof SiteRoute
     }
+    '/_site/policies/$slug': {
+      id: '/_site/policies/$slug'
+      path: '/policies/$slug'
+      fullPath: '/policies/$slug'
+      preLoaderRoute: typeof SitePoliciesSlugRouteImport
+      parentRoute: typeof SiteRoute
+    }
     '/admin/collections/': {
       id: '/admin/collections/'
       path: '/collections'
@@ -655,6 +693,7 @@ const SiteCheckoutRouteWithChildren = SiteCheckoutRoute._addFileChildren(
 
 interface SiteRouteChildren {
   SiteAboutRoute: typeof SiteAboutRoute
+  SiteAboutUsRoute: typeof SiteAboutUsRoute
   SiteCheckoutRoute: typeof SiteCheckoutRouteWithChildren
   SiteCollectionsRoute: typeof SiteCollectionsRoute
   SiteContactRoute: typeof SiteContactRoute
@@ -663,11 +702,13 @@ interface SiteRouteChildren {
   SiteWishlistRoute: typeof SiteWishlistRoute
   SiteIndexRoute: typeof SiteIndexRoute
   SiteJewellerySlugRoute: typeof SiteJewellerySlugRoute
+  SitePoliciesSlugRoute: typeof SitePoliciesSlugRoute
   SiteJewelleryIndexRoute: typeof SiteJewelleryIndexRoute
 }
 
 const SiteRouteChildren: SiteRouteChildren = {
   SiteAboutRoute: SiteAboutRoute,
+  SiteAboutUsRoute: SiteAboutUsRoute,
   SiteCheckoutRoute: SiteCheckoutRouteWithChildren,
   SiteCollectionsRoute: SiteCollectionsRoute,
   SiteContactRoute: SiteContactRoute,
@@ -676,6 +717,7 @@ const SiteRouteChildren: SiteRouteChildren = {
   SiteWishlistRoute: SiteWishlistRoute,
   SiteIndexRoute: SiteIndexRoute,
   SiteJewellerySlugRoute: SiteJewellerySlugRoute,
+  SitePoliciesSlugRoute: SitePoliciesSlugRoute,
   SiteJewelleryIndexRoute: SiteJewelleryIndexRoute,
 }
 
