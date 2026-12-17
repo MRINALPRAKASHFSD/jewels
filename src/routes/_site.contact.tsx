@@ -12,15 +12,15 @@ export const Route = createFileRoute("/_site/contact")({
   }),
   head: () => ({
     meta: [
-      { title: "Contact — Élan Fine Jewellery" },
+      { title: "Contact — Atharava Jewels" },
       {
         name: "description",
-        content: "Book a private appointment or send an enquiry to the Élan atelier.",
+        content: "Send an enquiry to Atharava Jewels.",
       },
-      { property: "og:title", content: "Contact — Élan Fine Jewellery" },
+      { property: "og:title", content: "Contact — Atharava Jewels" },
       {
         property: "og:description",
-        content: "Book a private appointment or send an enquiry to the Élan atelier.",
+        content: "Send an enquiry to Atharava Jewels.",
       },
     ],
   }),

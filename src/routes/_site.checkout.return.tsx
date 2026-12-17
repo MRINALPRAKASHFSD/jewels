@@ -18,7 +18,7 @@ export const Route = createFileRoute("/_site/checkout/return")({
   validateSearch: searchSchema,
   head: () => ({
     meta: [
-      { title: "Order Confirmation | Élan Jewellery" },
+      { title: "Order Confirmation | Atharava Jewels" },
       { name: "robots", content: "noindex" },
     ],
   }),

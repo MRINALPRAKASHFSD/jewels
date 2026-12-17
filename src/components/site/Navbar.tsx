@@ -27,15 +27,19 @@ function WishlistLink({ className }: { className: string }) {
 export const navLinks = [
   { to: "/collections", label: "Collections" },
   { to: "/jewellery", label: "Jewellery" },
-  { to: "/about", label: "About" },
+  { to: "/about-us", label: "About" },
   { to: "/craftsmanship", label: "Craftsmanship" },
   { to: "/lookbook", label: "Lookbook" },
 ] as const;
 
 export function Logo({ className }: { className?: string }) {
   return (
-    <Link to="/" className={cn("wordmark text-lg sm:text-xl", className)} aria-label="Élan — home">
-      Élan
+    <Link
+      to="/"
+      className={cn("wordmark whitespace-nowrap text-base sm:text-xl", className)}
+      aria-label="Atharava Jewels — home"
+    >
+      Atharava
     </Link>
   );
 }
@@ -73,12 +77,12 @@ export function Navbar() {
       >
         <div
           className={cn(
-            "mx-auto grid max-w-[1440px] grid-cols-[1fr_auto_1fr] items-center px-5 transition-all duration-500 sm:px-8 lg:px-14",
+            "mx-auto grid max-w-[1440px] grid-cols-[1fr_auto] items-center px-5 transition-all duration-500 sm:px-8 lg:grid-cols-[1fr_auto_1fr] lg:px-14",
             scrolled ? "h-16" : "h-20",
           )}
         >
           <Logo className="justify-self-start" />
-          <nav aria-label="Primary" className="hidden lg:block">
+          <nav aria-label="Primary" className="col-start-2 hidden lg:block">
             <ul className="flex items-center gap-10">
               {navLinks.map((l) => (
                 <li key={l.to}>
@@ -89,7 +93,7 @@ export function Navbar() {
               ))}
             </ul>
           </nav>
-          <div className="col-start-3 flex items-center justify-self-end">
+          <div className="col-start-2 flex items-center justify-self-end lg:col-start-3">
             <Link
               to="/jewellery"
               search={{ search: 1 }}

@@ -62,13 +62,13 @@ export const Route = createFileRoute("/_site/jewellery/")({
   },
   head: () => ({
     meta: [
-      { title: "Jewellery — Élan Fine Jewellery" },
+      { title: "Jewellery — Atharava Jewels" },
       {
         name: "description",
         content:
-          "Browse Élan rings, necklaces, earrings, bracelets, bangles, pendants and bridal jewellery in gold, diamond, emerald and pearl.",
+          "Browse rings, necklaces, earrings, bracelets, bangles, pendants and bridal jewellery from Atharava Jewels.",
       },
-      { property: "og:title", content: "Jewellery — Élan Fine Jewellery" },
+      { property: "og:title", content: "Jewellery — Atharava Jewels" },
       { property: "og:description", content: "Objects of light, crafted for a lifetime." },
     ],
   }),

@@ -3,7 +3,8 @@
 
 export type CategorySlug =
   "rings" | "necklaces" | "earrings" | "bracelets" | "bangles" | "pendants" | "bridal" | "mens";
-export type Metal = "18K Gold" | "22K Gold" | "Platinum" | "Rose Gold" | "White Gold";
+export type Metal =
+  "18K Gold" | "22K Gold" | "Platinum" | "Rose Gold" | "White Gold" | "925 Sterling Silver";
 export type Stone = "Diamond" | "Emerald" | "Ruby" | "Sapphire" | "Pearl" | "Other";
 export type Occasion =
   "Everyday" | "Bridal" | "Anniversary" | "Engagement" | "Statement" | "Gifting";
@@ -74,7 +75,14 @@ export const collectionOptions = [
 ];
 
 export const filterConfig = {
-  metal: ["18K Gold", "22K Gold", "Platinum", "Rose Gold", "White Gold"] as Metal[],
+  metal: [
+    "18K Gold",
+    "22K Gold",
+    "Platinum",
+    "Rose Gold",
+    "White Gold",
+    "925 Sterling Silver",
+  ] as Metal[],
   stone: ["Diamond", "Emerald", "Ruby", "Sapphire", "Pearl", "Other"] as Stone[],
   occasion: [
     "Everyday",

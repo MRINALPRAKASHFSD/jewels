@@ -12,14 +12,17 @@ import {
 export const Route = createFileRoute("/_site/")({
   head: () => ({
     meta: [
-      { title: "Élan — Fine Jewellery, Quietly Made" },
+      { title: "Atharava Jewels — Fine Jewellery" },
       {
         name: "description",
         content:
-          "Élan is a house of fine jewellery — modern Indian elegance in gold, diamond and pearl.",
+          "Discover Atharava Jewels: a jewellery house rooted in silver, shaped by trust, and growing since 1989.",
       },
-      { property: "og:title", content: "Élan — Fine Jewellery, Quietly Made" },
-      { property: "og:description", content: "Modern Indian elegance in gold, diamond and pearl." },
+      { property: "og:title", content: "Atharava Jewels — Fine Jewellery" },
+      {
+        property: "og:description",
+        content: "A jewellery house rooted in silver and shaped by trust since 1989.",
+      },
     ],
   }),
   loader: ({ context }) =>

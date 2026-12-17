@@ -136,10 +136,10 @@ export const mockLookbook: LookbookItem[] = [
 ];
 
 export const mockSiteSettings = {
-  brandName: "Élan",
+  brandName: "Atharava Jewels",
   whatsappNumber: "910000000000",
   currency: "INR",
-  contactEmail: "hello@elan.example",
+  contactEmail: "",
   socialLinks: { instagram: "#", facebook: "#", pinterest: "#" },
 };
 

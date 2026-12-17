@@ -7,15 +7,15 @@ import { collectionsQuery } from "@/lib/catalog.queries";
 export const Route = createFileRoute("/_site/collections")({
   head: () => ({
     meta: [
-      { title: "Collections — Élan Fine Jewellery" },
+      { title: "Collections — Atharava Jewels" },
       {
         name: "description",
-        content: "Signature collections from the Élan atelier, each a quiet study in form.",
+        content: "Discover the Atharava Jewels collections.",
       },
-      { property: "og:title", content: "Collections — Élan Fine Jewellery" },
+      { property: "og:title", content: "Collections — Atharava Jewels" },
       {
         property: "og:description",
-        content: "Signature collections from the Élan atelier, each a quiet study in form.",
+        content: "Discover the Atharava Jewels collections.",
       },
     ],
   }),
@@ -29,7 +29,7 @@ function Page() {
     <PageHeader
       eyebrow="Collections"
       title="Collections"
-      intro="Signature collections from the Élan atelier, each a quiet study in form."
+      intro="Discover the Atharava Jewels collections."
     >
       <Container className="grid gap-12 py-20 md:grid-cols-3 md:gap-8 lg:py-28">
         {collections.map((c, i) => (

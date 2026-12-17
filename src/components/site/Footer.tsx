@@ -1,12 +1,13 @@
 import { Link } from "@tanstack/react-router";
 import { ArrowRight } from "lucide-react";
 import { Container } from "./primitives";
+import { storePolicies } from "@/data/policies";
 
 const cols: {
   title: string;
   links: {
     label: string;
-    to?: "/jewellery" | "/collections" | "/lookbook" | "/about" | "/craftsmanship" | "/contact";
+    to?: "/jewellery" | "/collections" | "/lookbook" | "/about-us" | "/craftsmanship" | "/contact";
   }[];
 }[] = [
   {
@@ -20,7 +21,7 @@ const cols: {
   {
     title: "The House",
     links: [
-      { label: "Our Story", to: "/about" },
+      { label: "Our Story", to: "/about-us" },
       { label: "Craftsmanship", to: "/craftsmanship" },
       { label: "Contact", to: "/contact" },
     ],
@@ -46,13 +47,13 @@ export function Footer() {
       <Container className="pb-10 pt-24 lg:pt-32">
         <div className="grid gap-16 lg:grid-cols-[1.1fr_2fr] lg:gap-24">
           <div>
-            <p className="wordmark text-3xl">Élan</p>
+            <p className="wordmark text-3xl">Atharava</p>
             <p className="font-display mt-6 max-w-xs text-2xl leading-snug text-foreground/85">
               Jewellery designed to become part of your story.
             </p>
             <form className="mt-12 max-w-sm" onSubmit={(e) => e.preventDefault()}>
               <label htmlFor="newsletter" className="eyebrow text-muted-foreground">
-                Receive stories from Élan
+                Receive stories from Atharava
               </label>
               <div className="mt-4 flex items-center border-b border-foreground/30 focus-within:border-foreground">
                 <input
@@ -94,15 +95,31 @@ export function Footer() {
             ))}
           </div>
         </div>
+        <div className="mt-16 border-t border-border pt-10">
+          <p className="eyebrow mb-6 text-muted-foreground">Store policies</p>
+          <ul className="grid grid-cols-2 gap-x-8 gap-y-4 text-sm sm:grid-cols-3 lg:grid-cols-6">
+            {storePolicies.map((policy) => (
+              <li key={policy.slug}>
+                <Link
+                  to="/policies/$slug"
+                  params={{ slug: policy.slug }}
+                  className="link-underline text-muted-foreground"
+                >
+                  {policy.shortTitle}
+                </Link>
+              </li>
+            ))}
+          </ul>
+        </div>
         <div className="mt-24 flex flex-col gap-4 border-t border-border pt-8 eyebrow text-muted-foreground sm:flex-row sm:justify-between">
-          <span>© 2026 Élan Jewels</span>
+          <span>© 2026 Atharava Jewels</span>
           <div className="flex gap-8">
-            <a href="#" className="link-underline">
+            <Link to="/policies/$slug" params={{ slug: "privacy" }} className="link-underline">
               Privacy
-            </a>
-            <a href="#" className="link-underline">
+            </Link>
+            <Link to="/policies/$slug" params={{ slug: "terms" }} className="link-underline">
               Terms
-            </a>
+            </Link>
           </div>
         </div>
       </Container>
