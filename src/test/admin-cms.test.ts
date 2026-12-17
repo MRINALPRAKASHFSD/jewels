@@ -86,6 +86,7 @@ const {
   uploadImage,
   validateImage,
   publishContent,
+  ProductSaveRecoveryError,
   reorderLookbook,
   saveContentDraft,
   saveProduct,
@@ -163,6 +164,76 @@ describe("admin CMS validation and operations", () => {
         .filter((operation) => operation.table === "products" && operation.action === "update")
         .map((operation) => operation.payload),
     ).toContainEqual({ status: "published" });
+  });
+
+  it("keeps new products as drafts until images sync and exposes recovery after an upload failure", async () => {
+    mock.state.responses["products:single"] = { data: { id: "created-product" }, error: null };
+    mock.state.upload.mockResolvedValue({ data: null, error: new Error("storage unavailable") });
+    const image = {
+      key: "new-image",
+      file: new File(["x"], "ring.webp", { type: "image/webp" }),
+      preview: "blob:qa",
+      alt: "Ring",
+    };
+
+    const error = await saveProduct(
+      null,
+      { ...validProduct(), status: "published" },
+      [image],
+      [],
+    ).catch((reason) => reason);
+
+    expect(error).toBeInstanceOf(ProductSaveRecoveryError);
+    const recovery = error as Error & { productId: string };
+    expect(recovery.productId).toBe("created-product");
+    expect(recovery.message).toContain("saved as a draft");
+    expect(
+      mock.state.operations.find((op) => op.table === "products" && op.action === "insert")
+        ?.payload,
+    ).toMatchObject({ status: "draft" });
+    expect(
+      mock.state.operations.some(
+        (op) =>
+          op.table === "products" &&
+          op.action === "update" &&
+          (op.payload as { status?: string } | undefined)?.status === "published",
+      ),
+    ).toBe(false);
+  });
+
+  it("publishes a new product only after its image sync succeeds", async () => {
+    await saveProduct(null, { ...validProduct(), status: "published" }, [], []);
+    expect(
+      mock.state.operations.find((op) => op.table === "products" && op.action === "insert")
+        ?.payload,
+    ).toMatchObject({ status: "draft" });
+    expect(
+      mock.state.operations.some(
+        (op) =>
+          op.table === "products" &&
+          op.action === "update" &&
+          (op.payload as { status?: string } | undefined)?.status === "published",
+      ),
+    ).toBe(true);
+  });
+
+  it("keeps a new product as a draft when the final publish update fails", async () => {
+    mock.state.responses["products:update"] = {
+      data: null,
+      error: new Error("permission denied"),
+    };
+
+    const error = await saveProduct(null, { ...validProduct(), status: "published" }, [], []).catch(
+      (reason) => reason,
+    );
+
+    expect(error).toBeInstanceOf(ProductSaveRecoveryError);
+    expect((error as Error & { productId: string }).productId).toBe("new-id");
+    expect((error as Error).message).toContain("publishing failed");
+    expect(
+      mock.state.operations.find((op) => op.table === "products" && op.action === "insert")
+        ?.payload,
+    ).toMatchObject({ status: "draft" });
   });
 
   it("rejects invalid category and collection slugs and sort orders", () => {

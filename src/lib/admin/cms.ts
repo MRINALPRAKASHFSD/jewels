@@ -421,6 +421,17 @@ export function validatePrice(value: string): string | null {
   return null;
 }
 
+/** A newly inserted product needs a recoverable route when later image work fails. */
+export class ProductSaveRecoveryError extends Error {
+  constructor(
+    readonly productId: string,
+    message: string,
+  ) {
+    super(message);
+    this.name = "ProductSaveRecoveryError";
+  }
+}
+
 /** Create or update a product, then sync its images. Never creates a duplicate on edit. */
 export async function saveProduct(
   id: string | null,
@@ -434,6 +445,9 @@ export async function saveProduct(
   if (await slugTaken("products", values.slug, id ?? undefined))
     throw new Error("This slug is already used by another product.");
   const payload = productPayload(values);
+  const isNew = id === null;
+  // A product with incomplete image changes must never become public on create.
+  if (isNew && values.status === "published") payload.status = "draft";
   let productId = id;
   if (id) {
     ok(
@@ -447,7 +461,33 @@ export async function saveProduct(
     );
     productId = row!.id;
   }
-  await syncImages(productId!, images, removed);
+  let imagesSynced = false;
+  try {
+    await syncImages(productId!, images, removed);
+    imagesSynced = true;
+    if (isNew && values.status === "published") {
+      const published = ok(
+        await supabase
+          .from("products")
+          .update({ status: "published" })
+          .eq("id", productId!)
+          .select("id")
+          .maybeSingle(),
+        "Couldn't publish the product. It remains a draft.",
+      );
+      if (!published) throw new Error("Couldn't publish the product. It remains a draft.");
+    }
+  } catch (error) {
+    if (isNew) {
+      throw new ProductSaveRecoveryError(
+        productId!,
+        imagesSynced
+          ? "The product and images were saved as a draft, but publishing failed. Continue editing the draft and retry."
+          : "The product was saved as a draft, but its images could not all be saved. Continue editing the draft and retry the image changes.",
+      );
+    }
+    throw error;
+  }
   return productId!;
 }
 

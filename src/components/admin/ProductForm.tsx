@@ -16,6 +16,7 @@ import { ImageManager } from "@/components/admin/ImageManager";
 import {
   emptyProduct,
   fetchLookups,
+  ProductSaveRecoveryError,
   saveProduct,
   slugify,
   slugTaken,
@@ -100,6 +101,19 @@ export function ProductForm({
         leaving.current = false;
       }
     } catch (e) {
+      if (e instanceof ProductSaveRecoveryError) {
+        setRemoved([]);
+        setDirty(false);
+        leaving.current = true;
+        await qc.invalidateQueries({ queryKey: ["admin"] });
+        toast.error(e.message);
+        await navigate({
+          to: "/admin/products/$id/edit",
+          params: { id: e.productId },
+          replace: true,
+        });
+        return;
+      }
       toast.error((e as Error).message || "Couldn't save the product. Please try again.");
     } finally {
       setSaving(null);
