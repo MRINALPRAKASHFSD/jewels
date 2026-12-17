@@ -6,6 +6,7 @@ type MockQueryResult = { data: unknown; error: unknown };
 
 interface MockQueryBuilder {
   select: (cols?: string) => MockQueryBuilder;
+  eq: (column: string, value: unknown) => MockQueryBuilder;
   or: (filters: string) => MockQueryBuilder;
   limit: (count: number) => MockQueryBuilder;
   like: (col: string, pattern: string) => MockQueryBuilder;
@@ -27,6 +28,7 @@ vi.mock("@/integrations/supabase/client", () => ({
       if (mockTables[table]) return mockTables[table];
       const query: MockQueryBuilder = {
         select: vi.fn(() => query),
+        eq: vi.fn(() => query),
         or: vi.fn(() => query),
         limit: vi.fn(() => query),
         like: vi.fn(() => query),
@@ -114,6 +116,7 @@ describe("CMS Hardening & Regression Suite (Issue #8)", () => {
     function setupTableQuery(rows: unknown[]): MockQueryBuilder {
       const query: MockQueryBuilder = {
         select: vi.fn(() => query),
+        eq: vi.fn(() => query),
         or: vi.fn(() => query),
         limit: vi.fn(() => query),
         like: vi.fn(() => query),
