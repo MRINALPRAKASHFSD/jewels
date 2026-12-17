@@ -5,7 +5,7 @@ export function AuthCard({ children }: { children: ReactNode }) {
     <div className="flex min-h-screen items-center justify-center bg-secondary/40 p-4 font-sans">
       <div className="w-full max-w-sm rounded-sm border border-border bg-card p-8">
         <p className="text-sm font-semibold tracking-[0.25em]">
-          ÉLAN <span className="font-normal text-muted-foreground">ADMIN</span>
+          ATHARAVA <span className="font-normal text-muted-foreground">ADMIN</span>
         </p>
         {children}
       </div>

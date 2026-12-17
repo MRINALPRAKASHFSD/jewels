@@ -112,7 +112,18 @@ export const dashboardStats = () =>
   queryOptions({
     queryKey: ["admin", "stats"],
     queryFn: async () => {
-      const [published, drafts, collections, newEnquiries] = await Promise.all([
+      const [
+        products,
+        publishedProducts,
+        draftProducts,
+        archivedProducts,
+        collections,
+        publishedCollections,
+        enquiries,
+        newEnquiries,
+        pendingEnquiries,
+      ] = await Promise.all([
+        supabase.from("products").select("id", { count: "exact", head: true }),
         supabase
           .from("products")
           .select("id", { count: "exact", head: true })
@@ -121,14 +132,32 @@ export const dashboardStats = () =>
           .from("products")
           .select("id", { count: "exact", head: true })
           .eq("status", "draft"),
+        supabase
+          .from("products")
+          .select("id", { count: "exact", head: true })
+          .eq("status", "archived"),
         supabase.from("collections").select("id", { count: "exact", head: true }),
+        supabase
+          .from("collections")
+          .select("id", { count: "exact", head: true })
+          .eq("status", "published"),
+        supabase.from("enquiries").select("id", { count: "exact", head: true }),
         supabase.from("enquiries").select("id", { count: "exact", head: true }).eq("status", "new"),
+        supabase
+          .from("enquiries")
+          .select("id", { count: "exact", head: true })
+          .in("status", ["new", "contacted", "interested"]),
       ]);
       return {
-        published: count(published),
-        drafts: count(drafts),
+        products: count(products),
+        publishedProducts: count(publishedProducts),
+        draftProducts: count(draftProducts),
+        archivedProducts: count(archivedProducts),
         collections: count(collections),
+        publishedCollections: count(publishedCollections),
+        enquiries: count(enquiries),
         newEnquiries: count(newEnquiries),
+        pendingEnquiries: count(pendingEnquiries),
       };
     },
   });

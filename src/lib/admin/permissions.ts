@@ -4,6 +4,7 @@ export type AdminRole = "admin" | "editor";
 export type Resource =
   | "products"
   | "collections"
+  | "categories"
   | "media"
   | "lookbook"
   | "enquiries"
@@ -18,6 +19,7 @@ const MATRIX: Record<AdminRole, Partial<Record<Resource, Action[]>>> = {
   admin: {
     products: ["create", "read", "update", "delete"],
     collections: ["create", "read", "update", "delete"],
+    categories: ["create", "read", "update"],
     media: ["upload", "read", "delete"],
     lookbook: ["create", "read", "update", "delete"],
     enquiries: ["read", "update"],
@@ -30,6 +32,7 @@ const MATRIX: Record<AdminRole, Partial<Record<Resource, Action[]>>> = {
   editor: {
     products: ["create", "read", "update"],
     collections: ["read", "update"],
+    categories: ["read"],
     media: ["upload", "read"],
     lookbook: ["create", "read", "update"],
     enquiries: ["read", "update"],

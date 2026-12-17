@@ -102,6 +102,7 @@ export function Confirm({
   body,
   confirmLabel,
   destructive,
+  confirmDisabled,
   onConfirm,
 }: {
   open: boolean;
@@ -110,6 +111,7 @@ export function Confirm({
   body: ReactNode;
   confirmLabel: string;
   destructive?: boolean;
+  confirmDisabled?: boolean;
   onConfirm: () => void;
 }) {
   return (
@@ -125,6 +127,7 @@ export function Confirm({
           <AlertDialogCancel className="rounded-sm">Cancel</AlertDialogCancel>
           <AlertDialogAction
             onClick={onConfirm}
+            disabled={confirmDisabled}
             className={cn(
               "rounded-sm",
               destructive && "bg-destructive text-destructive-foreground hover:bg-destructive/90",

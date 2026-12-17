@@ -1,20 +1,35 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { Copy, Eye, Loader2, Trash2 } from "lucide-react";
-import { useState } from "react";
+import { Copy, Eye, Loader2, Trash2, Upload } from "lucide-react";
+import { useRef, useState } from "react";
 import { toast } from "sonner";
 import { cn } from "@/lib/utils";
-import { AdminPageHeader, AdminState, Panel, adminBtnGhost } from "@/components/admin/AdminUI";
+import {
+  AdminPageHeader,
+  AdminState,
+  Panel,
+  adminBtn,
+  adminBtnGhost,
+} from "@/components/admin/AdminUI";
 import { Confirm } from "@/components/admin/cms-ui";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
-import { BUCKETS, deleteMedia, findReferences, listMedia, type Bucket } from "@/lib/admin/cms";
+import {
+  BUCKETS,
+  deleteMedia,
+  findReferences,
+  listMedia,
+  uploadImage,
+  validateImage,
+  MAX_IMAGE_MB,
+  type Bucket,
+} from "@/lib/admin/cms";
 import { formatDate } from "@/lib/admin/data";
 import { can } from "@/lib/admin/permissions";
 import { RequireAccess, useAdminUser } from "@/lib/admin/use-admin";
 
 export const Route = createFileRoute("/admin/media")({
   head: () => ({
-    meta: [{ title: "Media — Élan Admin" }, { name: "robots", content: "noindex, nofollow" }],
+    meta: [{ title: "Media — Atharava Admin" }, { name: "robots", content: "noindex, nofollow" }],
   }),
   component: () => (
     <RequireAccess resource="media">
@@ -34,7 +49,7 @@ function MediaPage() {
   const user = useAdminUser();
   const qc = useQueryClient();
   const [tab, setTab] = useState<Bucket | "all">("all");
-  const { data, isLoading, isError } = useQuery({
+  const { data, isLoading, isError, refetch } = useQuery({
     queryKey: ["admin", "media", tab],
     queryFn: () => listMedia(tab),
   });
@@ -42,7 +57,38 @@ function MediaPage() {
   const [dims, setDims] = useState<Record<string, string>>({});
   const [del, setDel] = useState<{ file: File; refs: string[] } | null>(null);
   const [busy, setBusy] = useState<string | null>(null);
+  const [uploadBucket, setUploadBucket] = useState<Bucket>("products");
+  const [uploadProgress, setUploadProgress] = useState<{ done: number; total: number } | null>(
+    null,
+  );
+  const uploadRef = useRef<HTMLInputElement>(null);
   const canDelete = can(user.role, "media", "delete");
+  const canUpload = can(user.role, "media", "upload");
+
+  const uploadFiles = async (files: FileList | null) => {
+    if (!files?.length) return;
+    const selected = Array.from(files);
+    setUploadProgress({ done: 0, total: selected.length });
+    for (const [index, file] of selected.entries()) {
+      const check = await validateImage(file);
+      if (!check.ok) {
+        toast.error(check.message);
+      } else {
+        try {
+          await uploadImage(uploadBucket, "uploads/admin", file);
+          toast.success(
+            check.tip ? `${file.name} uploaded. ${check.tip}` : `${file.name} uploaded.`,
+          );
+        } catch (error) {
+          toast.error((error as Error).message || `Couldn't upload ${file.name}.`);
+        }
+      }
+      setUploadProgress({ done: index + 1, total: selected.length });
+    }
+    setUploadProgress(null);
+    await qc.invalidateQueries({ queryKey: ["admin", "media"] });
+    if (uploadRef.current) uploadRef.current.value = "";
+  };
 
   const askDelete = async (file: File) => {
     setBusy(file.url);
@@ -59,6 +105,7 @@ function MediaPage() {
     try {
       await deleteMedia(del.file);
       toast.success("Image deleted.");
+      setDel(null);
       qc.invalidateQueries({ queryKey: ["admin", "media"] });
     } catch (e) {
       toast.error((e as Error).message);
@@ -73,8 +120,68 @@ function MediaPage() {
     <div className="space-y-6">
       <AdminPageHeader
         title="Media library"
-        description="Every image stored for the website. Upload images from the product, collection, lookbook and content editors."
+        description="Browse and upload images in the private buckets used by products, collections, the lookbook and homepage."
       />
+      {canUpload && (
+        <Panel title="Upload media">
+          <div className="flex flex-col gap-3 p-4 sm:flex-row sm:items-end">
+            <label className="min-w-0 flex-1 text-xs font-medium">
+              Storage area
+              <select
+                className="mt-1 block w-full rounded-sm border border-input bg-background px-3 py-2 text-sm"
+                value={uploadBucket}
+                disabled={!!uploadProgress}
+                onChange={(event) => setUploadBucket(event.target.value as Bucket)}
+              >
+                {BUCKETS.map((bucket) => (
+                  <option key={bucket} value={bucket}>
+                    {bucket}
+                  </option>
+                ))}
+              </select>
+            </label>
+            <input
+              ref={uploadRef}
+              type="file"
+              accept="image/jpeg,image/png,image/webp"
+              multiple
+              className="sr-only"
+              aria-label="Choose media to upload"
+              disabled={!!uploadProgress}
+              onChange={(event) => void uploadFiles(event.target.files)}
+            />
+            <button
+              type="button"
+              className={adminBtn}
+              disabled={!!uploadProgress}
+              onClick={() => uploadRef.current?.click()}
+            >
+              {uploadProgress ? (
+                <Loader2 className="h-3.5 w-3.5 animate-spin" />
+              ) : (
+                <Upload className="h-3.5 w-3.5" />
+              )}
+              {uploadProgress
+                ? `Uploading ${uploadProgress.done + 1} of ${uploadProgress.total}…`
+                : "Choose images"}
+            </button>
+          </div>
+          {uploadProgress && (
+            <div className="px-4 pb-4">
+              <progress
+                className="h-1.5 w-full accent-foreground"
+                aria-label="Media upload progress"
+                max={uploadProgress.total}
+                value={uploadProgress.done}
+              />
+            </div>
+          )}
+          <p className="px-4 pb-4 text-xs text-muted-foreground">
+            JPEG, PNG or WebP · under {MAX_IMAGE_MB} MB · at least 600 px on each side. Uploads
+            remain in private storage.
+          </p>
+        </Panel>
+      )}
       <div className="flex gap-1 overflow-x-auto">
         {TABS.map((t) => (
           <button
@@ -96,8 +203,12 @@ function MediaPage() {
           <AdminState
             icon="alert"
             title="Couldn't load media"
-            body="Please refresh the page to try again."
-          />
+            body="Check your connection and try again."
+          >
+            <button className={adminBtnGhost} onClick={() => void refetch()}>
+              Retry
+            </button>
+          </AdminState>
         ) : isLoading ? (
           <p className="p-5 text-sm text-muted-foreground">Loading…</p>
         ) : !data?.length ? (
@@ -195,21 +306,21 @@ function MediaPage() {
         open={!!del}
         onOpenChange={(o) => !o && setDel(null)}
         destructive
-        confirmLabel={del?.refs.length ? "Delete anyway" : "Delete"}
+        confirmLabel={del?.refs.length ? "In use" : "Delete"}
+        confirmDisabled={!!del?.refs.length}
         title="Delete this image?"
         body={
           del?.refs.length ? (
             <div className="space-y-2">
               <p className="font-medium text-destructive">
-                This image is currently being used
-                {del.refs[0]!.startsWith("Product") ? " by a product" : ""}.
+                This image is referenced and cannot be deleted yet.
               </p>
               <ul className="list-disc pl-5">
                 {del.refs.slice(0, 6).map((r) => (
                   <li key={r}>{r}</li>
                 ))}
               </ul>
-              <p>Deleting it will leave those places without an image. This can't be undone.</p>
+              <p>Remove these references first, then return to delete the unused file.</p>
             </div>
           ) : (
             "This permanently removes the file. This can't be undone."

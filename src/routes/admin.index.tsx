@@ -20,12 +20,16 @@ import {
   productsList,
   SOURCE_LABEL,
 } from "@/lib/admin/data";
+import { recentActivity } from "@/lib/admin/cms";
 import { useAdminUser } from "@/lib/admin/use-admin";
 import { can } from "@/lib/admin/permissions";
 
 export const Route = createFileRoute("/admin/")({
   head: () => ({
-    meta: [{ title: "Dashboard — Élan Admin" }, { name: "robots", content: "noindex, nofollow" }],
+    meta: [
+      { title: "Dashboard — Atharava Admin" },
+      { name: "robots", content: "noindex, nofollow" },
+    ],
   }),
   component: Dashboard,
 });
@@ -38,8 +42,18 @@ function Dashboard() {
   const stats = useQuery(dashboardStats());
   const enquiries = useQuery(enquiriesList(6));
   const products = useQuery(productsList(6));
+  const activity = useQuery({
+    queryKey: ["admin", "recent-activity"],
+    queryFn: () => recentActivity(8),
+    enabled: user.role === "admin",
+  });
   const s = stats.data;
-  const v = (n?: number) => (stats.isLoading ? "—" : s ? pad(n ?? 0) : "—");
+  const v = (n?: number) =>
+    stats.isLoading ? (
+      <span className="inline-block h-7 w-12 animate-pulse rounded bg-muted" />
+    ) : (
+      pad(n ?? 0)
+    );
 
   return (
     <div className="space-y-6">
@@ -78,15 +92,28 @@ function Dashboard() {
           <AdminState
             icon="alert"
             title="Couldn't load figures"
-            body="Please refresh the page to try again."
-          />
+            body="Check your connection and try again."
+          >
+            <button className={adminBtnGhost} onClick={() => void stats.refetch()}>
+              Retry
+            </button>
+          </AdminState>
         </Panel>
       ) : (
-        <div className="grid grid-cols-2 rounded-sm border border-border bg-card lg:grid-cols-4 lg:divide-x lg:divide-border [&>*:nth-child(-n+2)]:border-b [&>*:nth-child(-n+2)]:border-border lg:[&>*]:border-b-0">
-          <StatCard label="Published products" value={v(s?.published)} />
-          <StatCard label="Draft products" value={v(s?.drafts)} />
-          <StatCard label="Collections" value={v(s?.collections)} />
+        <div className="grid grid-cols-2 rounded-sm border border-border bg-card md:grid-cols-3 xl:grid-cols-5">
+          <StatCard label="All products" value={v(s?.products)} />
+          <StatCard label="Published products" value={v(s?.publishedProducts)} />
+          <StatCard label="Draft products" value={v(s?.draftProducts)} />
+          <StatCard label="Archived products" value={v(s?.archivedProducts)} />
+          <StatCard label="All collections" value={v(s?.collections)} />
+          <StatCard label="Published collections" value={v(s?.publishedCollections)} />
+          <StatCard label="All enquiries" value={v(s?.enquiries)} />
           <StatCard label="New enquiries" value={v(s?.newEnquiries)} />
+          <StatCard
+            label="Pending enquiries"
+            value={v(s?.pendingEnquiries)}
+            hint="New, contacted or interested"
+          />
         </div>
       )}
 
@@ -102,8 +129,12 @@ function Dashboard() {
           <AdminState
             icon="alert"
             title="Couldn't load enquiries"
-            body="Please refresh the page to try again."
-          />
+            body="Check your connection and try again."
+          >
+            <button className={adminBtnGhost} onClick={() => void enquiries.refetch()}>
+              Retry
+            </button>
+          </AdminState>
         ) : (
           <DataTable
             rows={enquiries.data ?? []}
@@ -138,7 +169,7 @@ function Dashboard() {
       </Panel>
 
       <Panel
-        title="Recently Updated Products"
+        title="Recent catalogue changes"
         action={
           <Link to="/admin/products" className={adminLink}>
             All products
@@ -149,8 +180,12 @@ function Dashboard() {
           <AdminState
             icon="alert"
             title="Couldn't load products"
-            body="Please refresh the page to try again."
-          />
+            body="Check your connection and try again."
+          >
+            <button className={adminBtnGhost} onClick={() => void products.refetch()}>
+              Retry
+            </button>
+          </AdminState>
         ) : (
           <DataTable
             rows={products.data ?? []}
@@ -193,6 +228,55 @@ function Dashboard() {
           />
         )}
       </Panel>
+
+      {user.role === "admin" && (
+        <Panel title="Recent administrative activity">
+          {activity.isError ? (
+            <AdminState
+              icon="alert"
+              title="Activity is unavailable"
+              body="Retry to load the audit log."
+            >
+              <button className={adminBtnGhost} onClick={() => void activity.refetch()}>
+                Retry
+              </button>
+            </AdminState>
+          ) : activity.isLoading ? (
+            <p className="p-5 text-sm text-muted-foreground">Loading activity…</p>
+          ) : activity.data?.length ? (
+            <ul className="divide-y divide-border">
+              {activity.data.map((entry) => {
+                const details = entry.details;
+                const name =
+                  details && typeof details === "object" && !Array.isArray(details)
+                    ? details["name"]
+                    : undefined;
+                return (
+                  <li
+                    key={entry.id}
+                    className="flex flex-wrap items-center gap-x-3 gap-y-1 px-5 py-3 text-sm"
+                  >
+                    <span className="font-medium">
+                      {entry.action.replaceAll("_", " ").toLowerCase()}
+                    </span>
+                    <span className="text-muted-foreground">{entry.resource}</span>
+                    {typeof name === "string" && (
+                      <span className="text-muted-foreground">· {name}</span>
+                    )}
+                    <span className="ml-auto text-xs text-muted-foreground">
+                      {entry.actor_email ?? "Staff"} · {formatDate(entry.created_at)}
+                    </span>
+                  </li>
+                );
+              })}
+            </ul>
+          ) : (
+            <p className="p-5 text-center text-sm text-muted-foreground">
+              No recorded activity yet.
+            </p>
+          )}
+        </Panel>
+      )}
     </div>
   );
 }

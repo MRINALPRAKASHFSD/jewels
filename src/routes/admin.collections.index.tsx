@@ -10,6 +10,7 @@ import {
   Panel,
   StatusBadge,
   adminBtn,
+  adminBtnGhost,
 } from "@/components/admin/AdminUI";
 import { Confirm } from "@/components/admin/cms-ui";
 import { listCollections, setCollectionStatus, type Status } from "@/lib/admin/cms";
@@ -19,7 +20,10 @@ import { RequireAccess, useAdminUser } from "@/lib/admin/use-admin";
 
 export const Route = createFileRoute("/admin/collections/")({
   head: () => ({
-    meta: [{ title: "Collections — Élan Admin" }, { name: "robots", content: "noindex, nofollow" }],
+    meta: [
+      { title: "Collections — Atharava Admin" },
+      { name: "robots", content: "noindex, nofollow" },
+    ],
   }),
   component: () => (
     <RequireAccess resource="collections">
@@ -33,7 +37,7 @@ type Row = Awaited<ReturnType<typeof listCollections>>[number];
 function CollectionsPage() {
   const user = useAdminUser();
   const qc = useQueryClient();
-  const { data, isLoading, isError } = useQuery({
+  const { data, isLoading, isError, refetch } = useQuery({
     queryKey: ["admin", "collections-cms"],
     queryFn: listCollections,
   });
@@ -75,8 +79,12 @@ function CollectionsPage() {
           <AdminState
             icon="alert"
             title="Couldn't load collections"
-            body="Please refresh the page to try again."
-          />
+            body="Check your connection and retry."
+          >
+            <button className={adminBtnGhost} onClick={() => void refetch()}>
+              Retry
+            </button>
+          </AdminState>
         ) : (
           <DataTable
             rows={data ?? []}

@@ -18,7 +18,7 @@ import {
   verticalListSortingStrategy,
 } from "@dnd-kit/sortable";
 import { CSS } from "@dnd-kit/utilities";
-import { GripVertical, Loader2, Plus } from "lucide-react";
+import { GripVertical, Loader2, Plus, Trash2 } from "lucide-react";
 import { useEffect, useState } from "react";
 import { toast } from "sonner";
 import {
@@ -40,6 +40,7 @@ import {
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import {
   listLookbook,
+  deleteLookbookItem,
   reorderLookbook,
   saveLookbook,
   setLookbookStatus,
@@ -51,7 +52,10 @@ import { RequireAccess, useAdminUser } from "@/lib/admin/use-admin";
 
 export const Route = createFileRoute("/admin/lookbook")({
   head: () => ({
-    meta: [{ title: "Lookbook — Élan Admin" }, { name: "robots", content: "noindex, nofollow" }],
+    meta: [
+      { title: "Lookbook — Atharava Admin" },
+      { name: "robots", content: "noindex, nofollow" },
+    ],
   }),
   component: () => (
     <RequireAccess resource="lookbook">
@@ -72,7 +76,7 @@ const empty: LookbookValues = {
 function LookbookPage() {
   const user = useAdminUser();
   const qc = useQueryClient();
-  const { data, isLoading, isError } = useQuery({
+  const { data, isLoading, isError, refetch } = useQuery({
     queryKey: ["admin", "lookbook-cms"],
     queryFn: listLookbook,
   });
@@ -88,6 +92,7 @@ function LookbookPage() {
   const [dirty, setDirty] = useState(false);
   const [saving, setSaving] = useState(false);
   const [pending, setPending] = useState<{ item: Item; status: Status } | null>(null);
+  const [deleting, setDeleting] = useState<Item | null>(null);
   const sensors = useSensors(
     useSensor(PointerSensor, { activationConstraint: { distance: 6 } }),
     useSensor(TouchSensor, { activationConstraint: { delay: 200, tolerance: 6 } }),
@@ -158,7 +163,18 @@ function LookbookPage() {
       toast.error((e as Error).message);
     }
   };
-  const canArchive = can(user.role, "lookbook", "delete");
+  const remove = async () => {
+    if (!deleting) return;
+    try {
+      await deleteLookbookItem(deleting.id);
+      toast.success("Lookbook entry deleted. Its image remains in the media library.");
+      setDeleting(null);
+      refresh();
+    } catch (error) {
+      toast.error((error as Error).message);
+    }
+  };
+  const canDelete = can(user.role, "lookbook", "delete");
 
   return (
     <div className="space-y-6">
@@ -185,8 +201,12 @@ function LookbookPage() {
           <AdminState
             icon="alert"
             title="Couldn't load the lookbook"
-            body="Please refresh the page to try again."
-          />
+            body="Check your connection and retry."
+          >
+            <button className={adminBtnGhost} onClick={() => void refetch()}>
+              Retry
+            </button>
+          </AdminState>
         ) : isLoading ? (
           <p className="p-5 text-sm text-muted-foreground">Loading…</p>
         ) : !items.length ? (
@@ -199,7 +219,9 @@ function LookbookPage() {
                   <Row
                     key={it.id}
                     item={it}
-                    canArchive={canArchive}
+                    canArchive={canDelete}
+                    canDelete={canDelete}
+                    onDelete={() => setDeleting(it)}
                     onEdit={() => {
                       setDirty(false);
                       setEditing({
@@ -329,6 +351,16 @@ function LookbookPage() {
         destructive={pending?.status === "archived"}
         onConfirm={() => pending && change(pending.item, pending.status)}
       />
+
+      <Confirm
+        open={!!deleting}
+        onOpenChange={(open) => !open && setDeleting(null)}
+        destructive
+        title="Delete this lookbook entry?"
+        confirmLabel="Delete entry"
+        body="The public lookbook entry will be removed. Its image file will stay in the media library and will not be deleted."
+        onConfirm={() => void remove()}
+      />
     </div>
   );
 }
@@ -336,13 +368,17 @@ function LookbookPage() {
 function Row({
   item,
   canArchive,
+  canDelete,
   onEdit,
   onStatus,
+  onDelete,
 }: {
   item: Item;
   canArchive: boolean;
+  canDelete: boolean;
   onEdit: () => void;
   onStatus: (s: Status) => void;
+  onDelete: () => void;
 }) {
   const { attributes, listeners, setNodeRef, transform, transition } = useSortable({ id: item.id });
   return (
@@ -388,6 +424,16 @@ function Row({
         {canArchive && item.status !== "archived" && (
           <button className={adminBtnGhost} onClick={() => onStatus("archived")}>
             Archive
+          </button>
+        )}
+        {canDelete && (
+          <button
+            className={adminBtnGhost}
+            onClick={onDelete}
+            aria-label={`Delete ${item.title || "lookbook item"}`}
+          >
+            <Trash2 className="h-3.5 w-3.5" />
+            Delete
           </button>
         )}
       </div>

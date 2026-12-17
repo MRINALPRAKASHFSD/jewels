@@ -22,6 +22,7 @@ import { Route as SiteLookbookRouteImport } from './routes/_site.lookbook'
 import { Route as SiteWishlistRouteImport } from './routes/_site.wishlist'
 import { Route as AdminIndexRouteImport } from './routes/admin.index'
 import { Route as AdminAnalyticsRouteImport } from './routes/admin.analytics'
+import { Route as AdminCategoriesRouteImport } from './routes/admin.categories'
 import { Route as AdminContentRouteImport } from './routes/admin.content'
 import { Route as AdminLookbookRouteImport } from './routes/admin.lookbook'
 import { Route as AdminMediaRouteImport } from './routes/admin.media'
@@ -106,6 +107,11 @@ const AdminIndexRoute = AdminIndexRouteImport.update({
 const AdminAnalyticsRoute = AdminAnalyticsRouteImport.update({
   id: '/analytics',
   path: '/analytics',
+  getParentRoute: () => AdminRoute,
+} as any)
+const AdminCategoriesRoute = AdminCategoriesRouteImport.update({
+  id: '/categories',
+  path: '/categories',
   getParentRoute: () => AdminRoute,
 } as any)
 const AdminContentRoute = AdminContentRouteImport.update({
@@ -226,6 +232,7 @@ export interface FileRoutesByFullPath {
   '/lookbook': typeof SiteLookbookRoute
   '/wishlist': typeof SiteWishlistRoute
   '/admin/analytics': typeof AdminAnalyticsRoute
+  '/admin/categories': typeof AdminCategoriesRoute
   '/admin/content': typeof AdminContentRoute
   '/admin/lookbook': typeof AdminLookbookRoute
   '/admin/media': typeof AdminMediaRoute
@@ -259,6 +266,7 @@ export interface FileRoutesByTo {
   '/lookbook': typeof SiteLookbookRoute
   '/wishlist': typeof SiteWishlistRoute
   '/admin/analytics': typeof AdminAnalyticsRoute
+  '/admin/categories': typeof AdminCategoriesRoute
   '/admin/content': typeof AdminContentRoute
   '/admin/lookbook': typeof AdminLookbookRoute
   '/admin/media': typeof AdminMediaRoute
@@ -296,6 +304,7 @@ export interface FileRoutesById {
   '/_site/lookbook': typeof SiteLookbookRoute
   '/_site/wishlist': typeof SiteWishlistRoute
   '/admin/analytics': typeof AdminAnalyticsRoute
+  '/admin/categories': typeof AdminCategoriesRoute
   '/admin/content': typeof AdminContentRoute
   '/admin/lookbook': typeof AdminLookbookRoute
   '/admin/media': typeof AdminMediaRoute
@@ -334,6 +343,7 @@ export interface FileRouteTypes {
     | '/lookbook'
     | '/wishlist'
     | '/admin/analytics'
+    | '/admin/categories'
     | '/admin/content'
     | '/admin/lookbook'
     | '/admin/media'
@@ -367,6 +377,7 @@ export interface FileRouteTypes {
     | '/lookbook'
     | '/wishlist'
     | '/admin/analytics'
+    | '/admin/categories'
     | '/admin/content'
     | '/admin/lookbook'
     | '/admin/media'
@@ -403,6 +414,7 @@ export interface FileRouteTypes {
     | '/_site/lookbook'
     | '/_site/wishlist'
     | '/admin/analytics'
+    | '/admin/categories'
     | '/admin/content'
     | '/admin/lookbook'
     | '/admin/media'
@@ -527,6 +539,13 @@ declare module '@tanstack/react-router' {
       path: '/analytics'
       fullPath: '/admin/analytics'
       preLoaderRoute: typeof AdminAnalyticsRouteImport
+      parentRoute: typeof AdminRoute
+    }
+    '/admin/categories': {
+      id: '/admin/categories'
+      path: '/categories'
+      fullPath: '/admin/categories'
+      preLoaderRoute: typeof AdminCategoriesRouteImport
       parentRoute: typeof AdminRoute
     }
     '/admin/content': {
@@ -725,6 +744,7 @@ const SiteRouteWithChildren = SiteRoute._addFileChildren(SiteRouteChildren)
 
 interface AdminRouteChildren {
   AdminAnalyticsRoute: typeof AdminAnalyticsRoute
+  AdminCategoriesRoute: typeof AdminCategoriesRoute
   AdminContentRoute: typeof AdminContentRoute
   AdminLookbookRoute: typeof AdminLookbookRoute
   AdminMediaRoute: typeof AdminMediaRoute
@@ -744,6 +764,7 @@ interface AdminRouteChildren {
 
 const AdminRouteChildren: AdminRouteChildren = {
   AdminAnalyticsRoute: AdminAnalyticsRoute,
+  AdminCategoriesRoute: AdminCategoriesRoute,
   AdminContentRoute: AdminContentRoute,
   AdminLookbookRoute: AdminLookbookRoute,
   AdminMediaRoute: AdminMediaRoute,

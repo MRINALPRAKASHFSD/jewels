@@ -14,7 +14,7 @@ export const Route = createFileRoute("/admin_/login")({
     if (data.session) throw redirect({ href: safeAdminRedirect(search.redirect), replace: true });
   },
   head: () => ({
-    meta: [{ title: "Sign in — Élan Admin" }, { name: "robots", content: "noindex, nofollow" }],
+    meta: [{ title: "Sign in — Atharava Admin" }, { name: "robots", content: "noindex, nofollow" }],
   }),
   component: LoginPage,
 });

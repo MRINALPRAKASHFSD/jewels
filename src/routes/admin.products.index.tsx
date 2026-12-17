@@ -28,7 +28,10 @@ import { RequireAccess, useAdminUser } from "@/lib/admin/use-admin";
 
 export const Route = createFileRoute("/admin/products/")({
   head: () => ({
-    meta: [{ title: "Products — Élan Admin" }, { name: "robots", content: "noindex, nofollow" }],
+    meta: [
+      { title: "Products — Atharava Admin" },
+      { name: "robots", content: "noindex, nofollow" },
+    ],
   }),
   component: () => (
     <RequireAccess resource="products">
@@ -39,6 +42,7 @@ export const Route = createFileRoute("/admin/products/")({
 
 const DEFAULTS: ProductListParams = {
   q: "",
+  material: "",
   status: "all",
   category: "",
   collection: "",
@@ -72,7 +76,7 @@ function ProductsPage() {
   const params = { ...p, q };
   useEffect(() => setP((x) => ({ ...x, page: 1 })), [q]);
   const lookups = useQuery({ queryKey: ["admin", "lookups"], queryFn: fetchLookups });
-  const { data, isLoading, isError, isFetching } = useQuery({
+  const { data, isLoading, isError, isFetching, refetch } = useQuery({
     queryKey: ["admin", "products-cms", params],
     queryFn: () => listProducts(params),
     placeholderData: keepPreviousData,
@@ -135,7 +139,7 @@ function ProductsPage() {
       />
 
       <div className="space-y-3 rounded-sm border border-border bg-card p-4">
-        <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-[2fr_1fr_1fr_1fr_1fr]">
+        <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-[2fr_1fr_1fr_1fr_1fr_1fr]">
           <input
             type="search"
             value={search}
@@ -156,6 +160,14 @@ function ProductsPage() {
               </option>
             ))}
           </select>
+          <input
+            type="search"
+            aria-label="Filter by material"
+            placeholder="Material contains…"
+            className={inputCls}
+            value={p.material}
+            onChange={(e) => upd({ material: e.target.value })}
+          />
           <select
             aria-label="Category"
             className={inputCls}
@@ -244,8 +256,12 @@ function ProductsPage() {
           <AdminState
             icon="alert"
             title="Couldn't load products"
-            body="Please refresh the page to try again."
-          />
+            body="Check your connection and retry."
+          >
+            <button className={adminBtnGhost} onClick={() => void refetch()}>
+              Retry
+            </button>
+          </AdminState>
         ) : (
           <DataTable
             rows={data?.rows ?? []}
@@ -291,6 +307,18 @@ function ProductsPage() {
                 header: "Collection",
                 cell: (r) => r.collection ?? "—",
                 className: "hidden lg:table-cell",
+              },
+              {
+                header: "Material · availability",
+                cell: (r) => (
+                  <span className="capitalize">
+                    {r.metal || "—"}
+                    <span className="block text-xs text-muted-foreground">
+                      {r.availability.replaceAll("-", " ")}
+                    </span>
+                  </span>
+                ),
+                className: "hidden xl:table-cell",
               },
               {
                 header: "Price",

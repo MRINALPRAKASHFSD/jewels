@@ -12,7 +12,10 @@ import { RequireAccess } from "@/lib/admin/use-admin";
 
 export const Route = createFileRoute("/admin/settings")({
   head: () => ({
-    meta: [{ title: "Settings — Élan Admin" }, { name: "robots", content: "noindex, nofollow" }],
+    meta: [
+      { title: "Settings — Atharava Admin" },
+      { name: "robots", content: "noindex, nofollow" },
+    ],
   }),
   // Admin-only screen (settings changes + future /admin/settings/users).
   component: () => (

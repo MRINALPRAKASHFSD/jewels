@@ -136,13 +136,14 @@ export function slugify(s: string) {
 }
 export const SLUG_RE = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
 export async function slugTaken(
-  table: "products" | "collections",
+  table: "products" | "collections" | "categories",
   slug: string,
   excludeId?: string,
 ) {
   let q = supabase.from(table).select("id").eq("slug", slug);
   if (excludeId) q = q.neq("id", excludeId);
-  const { data } = await q.limit(1);
+  const { data, error } = await q.limit(1);
+  if (error) friendly("Couldn't verify whether this slug is available.", error);
   return (data?.length ?? 0) > 0;
 }
 async function freeSlug(table: "products" | "collections", base: string) {
@@ -169,6 +170,7 @@ export async function fetchLookups() {
 export type Status = "draft" | "published" | "archived";
 export type ProductListParams = {
   q: string;
+  material: string;
   status: string;
   category: string;
   collection: string;
@@ -188,6 +190,8 @@ export type ProductRow = {
   price: number | null;
   price_on_request: boolean;
   status: Status;
+  metal: string | null;
+  availability: Availability;
   updated_at: string;
   category: string | null;
   collection: string | null;
@@ -198,7 +202,7 @@ export async function listProducts(p: ProductListParams) {
   let q = supabase
     .from("products")
     .select(
-      "id, slug, name, price, price_on_request, status, updated_at, categories(name), collections(name), product_images(storage_path, image_url, sort_order, is_primary)",
+      "id, slug, name, price, price_on_request, status, availability, metal, updated_at, categories(name), collections(name), product_images(storage_path, image_url, sort_order, is_primary)",
       { count: "exact" },
     );
   if (p.status !== "all") q = q.eq("status", p.status);
@@ -207,6 +211,7 @@ export async function listProducts(p: ProductListParams) {
   if (p.featured) q = q.eq("is_featured", true);
   if (p.isNew) q = q.eq("is_new", true);
   if (p.bestseller) q = q.eq("is_bestseller", true);
+  if (p.material.trim()) q = q.ilike("metal", `%${p.material.trim().replace(/[%_,]/g, " ")}%`);
   if (p.minPrice && !Number.isNaN(Number(p.minPrice))) q = q.gte("price", Number(p.minPrice));
   if (p.maxPrice && !Number.isNaN(Number(p.maxPrice))) q = q.lte("price", Number(p.maxPrice));
   const term = p.q
@@ -256,6 +261,8 @@ export async function listProducts(p: ProductListParams) {
       price: r["price"],
       price_on_request: r["price_on_request"],
       status: r["status"],
+      metal: r["metal"],
+      availability: r["availability"],
       updated_at: r["updated_at"],
       category: r["categories"]?.name ?? null,
       collection: r["collections"]?.name ?? null,
@@ -264,6 +271,7 @@ export async function listProducts(p: ProductListParams) {
   };
 }
 
+export type Availability = "in-stock" | "made-to-order" | "sold-out";
 export type ProductValues = {
   name: string;
   slug: string;
@@ -283,6 +291,7 @@ export type ProductValues = {
   is_new: boolean;
   is_bestseller: boolean;
   status: Status;
+  availability: Availability;
 };
 export const emptyProduct: ProductValues = {
   name: "",
@@ -303,6 +312,7 @@ export const emptyProduct: ProductValues = {
   is_new: false,
   is_bestseller: false,
   status: "draft",
+  availability: "in-stock",
 };
 
 /** An image in the editor. `file` = not uploaded yet. The first image is always primary. */
@@ -350,6 +360,7 @@ export async function getProduct(id: string) {
     is_new: row.is_new,
     is_bestseller: row.is_bestseller,
     status: row.status as Status,
+    availability: row.availability as Availability,
   };
   const images: EditorImage[] = imgs.map((i) => ({
     key: i.id,
@@ -383,6 +394,7 @@ function productPayload(v: ProductValues) {
     is_new: v.is_new,
     is_bestseller: v.is_bestseller,
     status: v.status,
+    availability: v.availability,
   };
 }
 
@@ -392,11 +404,21 @@ export function validateProduct(v: ProductValues): Record<string, string> {
   if (!SLUG_RE.test(v.slug)) e["slug"] = "Use lowercase letters, numbers and hyphens only.";
   if (!v.category_id) e["category_id"] = "Choose a category.";
   if (!v.price_on_request) {
-    const p = Number(v.price);
-    if (!v.price.trim() || Number.isNaN(p) || p <= 0)
-      e["price"] = "Enter a price, or mark it as price on request.";
+    const priceError = validatePrice(v.price);
+    if (priceError) e["price"] = priceError;
   }
   return e;
+}
+
+export function validatePrice(value: string): string | null {
+  const trimmed = value.trim();
+  if (!trimmed) return "Enter a price, or mark it as price on request.";
+  if (!/^(?:0|[1-9]\d{0,9})(?:\.\d{1,2})?$/.test(trimmed))
+    return "Enter a valid INR amount with no more than two decimal places.";
+  const amount = Number(trimmed);
+  if (!Number.isFinite(amount) || amount <= 0 || amount > 9_999_999_999.99)
+    return "Enter a price greater than zero within the supported limit.";
+  return null;
 }
 
 /** Create or update a product, then sync its images. Never creates a duplicate on edit. */
@@ -406,6 +428,9 @@ export async function saveProduct(
   images: EditorImage[],
   removed: EditorImage[],
 ) {
+  const validation = validateProduct(values);
+  if (Object.keys(validation).length)
+    throw new Error("Product details are invalid. Correct the highlighted fields and try again.");
   if (await slugTaken("products", values.slug, id ?? undefined))
     throw new Error("This slug is already used by another product.");
   const payload = productPayload(values);
@@ -435,16 +460,17 @@ async function syncImages(productId: string, images: EditorImage[], removed: Edi
       "Couldn't remove an image. Only administrators can delete images.",
     );
     if (r.storagePath) {
-      const { count } = await supabase
-        .from("product_images")
-        .select("id", { count: "exact", head: true })
-        .eq("storage_path", r.storagePath);
-      if (!count && r.storagePath.startsWith("uploads/")) {
+      const references = await findReferences({
+        bucket: "products",
+        path: r.storagePath,
+        url: objectUrl("products", r.storagePath),
+      });
+      if (references.length === 0 && r.storagePath.startsWith("uploads/")) {
         const { error } = await supabase.storage.from("products").remove([r.storagePath]);
-        if (!error)
-          await logActivity("MEDIA_DELETED", "media", `products/${r.storagePath}`, {
-            bucket: "products",
-          });
+        if (error) friendly("Couldn't delete the unused image file.", error);
+        await logActivity("MEDIA_DELETED", "media", `products/${r.storagePath}`, {
+          bucket: "products",
+        });
       }
     }
   }
@@ -534,6 +560,19 @@ export type CollectionValues = {
   sort_order: string;
   status: Status;
 };
+export function validateCollection(v: CollectionValues): Record<string, string> {
+  const errors: Record<string, string> = {};
+  if (!v.name.trim()) errors["name"] = "Enter a collection name.";
+  if (!SLUG_RE.test(v.slug)) errors["slug"] = "Use lowercase letters, numbers and hyphens only.";
+  if (
+    !/^-?\d+$/.test(v.sort_order) ||
+    !Number.isSafeInteger(Number(v.sort_order)) ||
+    Number(v.sort_order) < -2147483648 ||
+    Number(v.sort_order) > 2147483647
+  )
+    errors["sort_order"] = "Enter a whole number in the allowed range.";
+  return errors;
+}
 export const emptyCollection: CollectionValues = {
   name: "",
   slug: "",
@@ -563,6 +602,112 @@ export async function listCollections() {
     image: sign(r.hero_image_url),
     count: (r.products as unknown as { count: number }[])?.[0]?.count ?? 0,
   }));
+}
+
+/* ---------------- categories ---------------- */
+export type CategoryValues = {
+  name: string;
+  slug: string;
+  description: string;
+  image_url: string;
+  sort_order: string;
+  is_active: boolean;
+};
+
+export type CategoryRow = CategoryValues & {
+  id: string;
+  created_at: string;
+  productCount: number;
+  preview?: string | undefined;
+};
+
+export const emptyCategory: CategoryValues = {
+  name: "",
+  slug: "",
+  description: "",
+  image_url: "",
+  sort_order: "0",
+  is_active: true,
+};
+
+export function validateCategory(v: CategoryValues): Record<string, string> {
+  const errors: Record<string, string> = {};
+  if (!v.name.trim()) errors["name"] = "Enter a category name.";
+  if (!SLUG_RE.test(v.slug)) errors["slug"] = "Use lowercase letters, numbers and hyphens only.";
+  if (
+    !/^-?\d+$/.test(v.sort_order) ||
+    !Number.isSafeInteger(Number(v.sort_order)) ||
+    Number(v.sort_order) < -2147483648 ||
+    Number(v.sort_order) > 2147483647
+  )
+    errors["sort_order"] = "Enter a whole number in the allowed range.";
+  return errors;
+}
+
+export async function listCategories(): Promise<CategoryRow[]> {
+  const rows =
+    ok(
+      await supabase
+        .from("categories")
+        .select(
+          "id, name, slug, description, image_url, sort_order, is_active, created_at, products(count)",
+        )
+        .order("sort_order")
+        .order("name"),
+      "Couldn't load categories.",
+    ) ?? [];
+  const sign = await signRefs(rows.map((row) => row.image_url));
+  return rows.map((row) => ({
+    id: row.id,
+    name: row.name,
+    slug: row.slug,
+    description: row.description ?? "",
+    image_url: row.image_url ?? "",
+    sort_order: String(row.sort_order),
+    is_active: row.is_active,
+    created_at: row.created_at,
+    productCount: (row.products as unknown as { count: number }[])?.[0]?.count ?? 0,
+    preview: sign(row.image_url) ?? undefined,
+  }));
+}
+
+export async function saveCategory(id: string | null, values: CategoryValues): Promise<string> {
+  if (Object.keys(validateCategory(values)).length)
+    throw new Error("Category details are invalid. Correct the highlighted fields and try again.");
+  if (await slugTaken("categories", values.slug, id ?? undefined))
+    throw new Error("This slug is already used by another category.");
+  const payload = {
+    name: values.name.trim(),
+    slug: values.slug.trim(),
+    description: values.description.trim() || null,
+    image_url: values.image_url.trim() || null,
+    sort_order: Number(values.sort_order),
+    is_active: values.is_active,
+  };
+  if (id) {
+    ok(
+      await supabase.from("categories").update(payload).eq("id", id),
+      "Couldn't save the category. Only administrators can manage categories.",
+    );
+    await logActivity("CATEGORY_UPDATED", "category", id, { name: payload.name });
+    return id;
+  }
+  const row = ok(
+    await supabase.from("categories").insert(payload).select("id").single(),
+    "Couldn't create the category. Only administrators can manage categories.",
+  );
+  await logActivity("CATEGORY_CREATED", "category", row!.id, { name: payload.name });
+  return row!.id;
+}
+
+export async function setCategoryVisibility(id: string, is_active: boolean) {
+  ok(
+    await supabase.from("categories").update({ is_active }).eq("id", id),
+    "Couldn't update category visibility. Only administrators can manage categories.",
+  );
+  await logActivity(is_active ? "CATEGORY_SHOWN" : "CATEGORY_HIDDEN", "category", id, {
+    is_active,
+  });
 }
 
 export async function getCollection(id: string) {
@@ -602,6 +747,10 @@ export async function saveCollection(
   productIds: string[],
   initialIds: string[],
 ) {
+  if (Object.keys(validateCollection(v)).length)
+    throw new Error(
+      "Collection details are invalid. Correct the highlighted fields and try again.",
+    );
   if (await slugTaken("collections", v.slug, id ?? undefined))
     throw new Error("This slug is already used by another collection.");
   const payload = {
@@ -712,11 +861,15 @@ export async function setLookbookStatus(id: string, status: Status) {
   );
 }
 export async function reorderLookbook(ids: string[]) {
-  for (const [i, id] of ids.entries())
-    ok(
-      await supabase.from("lookbook_items").update({ sort_order: i }).eq("id", id),
-      "Couldn't save the new order.",
-    );
+  ok(await supabase.rpc("reorder_lookbook_items", { _ids: ids }), "Couldn't save the new order.");
+}
+
+export async function deleteLookbookItem(id: string) {
+  ok(
+    await supabase.from("lookbook_items").delete().eq("id", id),
+    "Couldn't delete this lookbook item. Only administrators can delete items.",
+  );
+  await logActivity("LOOKBOOK_DELETED", "lookbook", id);
 }
 
 /* ---------------- media library ---------------- */
@@ -769,36 +922,85 @@ export async function listMedia(bucket: Bucket | "all") {
 /** Where an asset is used, so deletion can warn first. */
 export async function findReferences(f: { bucket: string; path: string; url: string }) {
   const refs: string[] = [];
-  const like = `%/${f.bucket}/${f.path}`;
-  const [imgs, cols, looks, home, drafts] = await Promise.all([
-    supabase
-      .from("product_images")
-      .select("products(name)")
-      .or(`image_url.like.${like},storage_path.eq.${f.path}`)
-      .limit(20),
-    supabase
-      .from("collections")
-      .select("name")
-      .or(`hero_image_url.like.${like},banner_image_url.like.${like}`),
-    supabase.from("lookbook_items").select("title").like("image_url", like),
-    supabase.from("homepage_sections").select("section_key, content"),
-    supabase.from("homepage_drafts").select("section_key, content"),
-  ]);
-  if (f.bucket === "products")
-    for (const r of (imgs.data ?? []) as any[])
-      refs.push(`Product: ${r.products?.name ?? "unknown"}`);
-  for (const r of cols.data ?? []) refs.push(`Collection: ${r.name}`);
-  for (const r of looks.data ?? []) refs.push(`Lookbook: ${r.title || "untitled"}`);
-  for (const r of home.data ?? [])
-    if (JSON.stringify(r.content).includes(`/${f.bucket}/${f.path}`))
-      refs.push(`Homepage: ${r.section_key}`);
-  for (const r of (drafts.data ?? []) as any[])
-    if (JSON.stringify(r.content).includes(`/${f.bucket}/${f.path}`))
-      refs.push(`Homepage draft: ${r.section_key}`);
+  const [imagesByPath, imagesByUrl, categories, collections, lookbook, home, drafts, settings] =
+    await Promise.all([
+      supabase.from("product_images").select("products(name)").eq("storage_path", f.path),
+      supabase.from("product_images").select("products(name)").eq("image_url", f.url),
+      supabase.from("categories").select("name, image_url"),
+      supabase.from("collections").select("name, hero_image_url, banner_image_url"),
+      supabase.from("lookbook_items").select("title, image_url"),
+      supabase
+        .from("homepage_sections")
+        .select("section_key, content, image_url, secondary_image_url"),
+      supabase.from("homepage_drafts").select("section_key, content"),
+      supabase.from("site_settings").select("key, value"),
+    ]);
+  const failed = [
+    imagesByPath,
+    imagesByUrl,
+    categories,
+    collections,
+    lookbook,
+    home,
+    drafts,
+    settings,
+  ].find((result) => result.error);
+  if (failed?.error)
+    friendly("Couldn't verify where this image is used. It was not deleted.", failed.error);
+
+  if (f.bucket === "products") {
+    for (const row of [...(imagesByPath.data ?? []), ...(imagesByUrl.data ?? [])] as any[])
+      refs.push(`Product: ${row.products?.name ?? "unknown"}`);
+  }
+  if (f.bucket === "collections") {
+    for (const row of categories.data ?? [])
+      if (matchesMediaRef(row.image_url, f.bucket, f.path)) refs.push(`Category: ${row.name}`);
+    for (const row of collections.data ?? [])
+      if (
+        matchesMediaRef(row.hero_image_url, f.bucket, f.path) ||
+        matchesMediaRef(row.banner_image_url, f.bucket, f.path)
+      )
+        refs.push(`Collection: ${row.name}`);
+  }
+  if (f.bucket === "lookbook")
+    for (const row of lookbook.data ?? [])
+      if (matchesMediaRef(row.image_url, f.bucket, f.path))
+        refs.push(`Lookbook: ${row.title || "untitled"}`);
+  for (const row of home.data ?? [])
+    if (
+      matchesMediaRef(row.image_url, f.bucket, f.path) ||
+      matchesMediaRef(row.secondary_image_url, f.bucket, f.path) ||
+      containsMediaRef(row.content, f.bucket, f.path)
+    )
+      refs.push(`Homepage: ${row.section_key}`);
+  for (const row of drafts.data ?? [])
+    if (containsMediaRef(row.content, f.bucket, f.path))
+      refs.push(`Homepage draft: ${row.section_key}`);
+  for (const row of settings.data ?? [])
+    if (containsMediaRef(row.value, f.bucket, f.path)) refs.push(`Site setting: ${row.key}`);
   return refs;
 }
 
+export function matchesMediaRef(value: string | null | undefined, bucket: string, path: string) {
+  const ref = parseRef(value);
+  if (ref?.bucket === bucket && ref.path === path) return true;
+  const legacyPath = value?.split(/[?#]/, 1)[0]?.replace(/^\/+/, "");
+  return legacyPath === path || legacyPath === `${bucket}/${path}`;
+}
+
+function containsMediaRef(value: unknown, bucket: string, path: string): boolean {
+  if (typeof value === "string") return matchesMediaRef(value, bucket, path);
+  if (Array.isArray(value)) return value.some((entry) => containsMediaRef(entry, bucket, path));
+  if (value && typeof value === "object")
+    return Object.values(value).some((entry) => containsMediaRef(entry, bucket, path));
+  return false;
+}
+
 export async function deleteMedia(f: { bucket: Bucket; path: string }) {
+  const url = objectUrl(f.bucket, f.path);
+  const references = await findReferences({ ...f, url });
+  if (references.length)
+    throw new Error(`This image is still in use and was not deleted: ${references.join(", ")}`);
   const { data, error } = await supabase.storage.from(f.bucket).remove([f.path]);
   if (error || !data?.length)
     friendly(
@@ -859,7 +1061,12 @@ export async function publishContent(
       .eq("section_key", key),
     "Couldn't publish the changes. Please try again.",
   );
-  await supabase.from("homepage_drafts").delete().eq("section_key", key);
+  const cleanup = await supabase.from("homepage_drafts").delete().eq("section_key", key);
+  if (cleanup.error) {
+    console.error("[cms] published content but could not clear draft", cleanup.error);
+    return { draftRemoved: false };
+  }
+  return { draftRemoved: true };
 }
 export async function discardContentDraft(key: string) {
   ok(
@@ -869,30 +1076,58 @@ export async function discardContentDraft(key: string) {
 }
 
 /* ---------------- enquiries ---------------- */
-export async function searchEnquiries(status: string | undefined, term: string) {
+export function sanitizeEnquirySearch(term: string) {
+  return term
+    .trim()
+    .replace(/[^\p{L}\p{N}@+._\-\s]/gu, " ")
+    .replace(/\s+/g, " ")
+    .trim()
+    .slice(0, 60);
+}
+
+export function pageRange(page: number, pageSize: number) {
+  const safePage = Math.max(1, Math.floor(page));
+  const safePageSize = Math.min(100, Math.max(1, Math.floor(pageSize)));
+  const from = (safePage - 1) * safePageSize;
+  return { from, to: from + safePageSize - 1, pageSize: safePageSize };
+}
+
+export async function searchEnquiries(
+  status: string | undefined,
+  term: string,
+  page = 1,
+  pageSize = 25,
+) {
+  const range = pageRange(page, pageSize);
   let q = supabase
     .from("enquiries")
     .select(
       "id, name, email, phone, message, source, status, created_at, updated_at, products(name, slug)",
+      { count: "exact" },
     )
     .order("created_at", { ascending: false })
-    .limit(200);
+    .order("id")
+    .range(range.from, range.to);
   if (status) q = q.eq("status", status);
-  const t = term
-    .trim()
-    .replace(/[%,()*]/g, " ")
-    .slice(0, 60);
+  const t = sanitizeEnquirySearch(term);
   if (t) {
     const { data: prods } = await supabase
       .from("products")
       .select("id")
       .ilike("name", `%${t}%`)
       .limit(50);
-    const parts = [`name.ilike.%${t}%`, `email.ilike.%${t}%`, `phone.ilike.%${t}%`];
+    const parts = [
+      `name.ilike.%${t}%`,
+      `email.ilike.%${t}%`,
+      `phone.ilike.%${t}%`,
+      `message.ilike.%${t}%`,
+    ];
     if (prods?.length) parts.push(`product_id.in.(${prods.map((p) => p.id).join(",")})`);
     q = q.or(parts.join(","));
   }
-  return (ok(await q, "Couldn't load enquiries.") ?? []) as any[];
+  const result = await q;
+  const rows = (ok(result, "Couldn't load enquiries.") ?? []) as any[];
+  return { rows, total: result.count ?? 0 };
 }
 export async function enquiryTimeline(id: string) {
   const [notes, activity] = await Promise.all([
@@ -944,6 +1179,19 @@ export async function recentActivity(limit = 8) {
         .order("created_at", { ascending: false })
         .limit(limit),
       "Couldn't load activity.",
+    ) ?? []
+  );
+}
+
+export async function recentCatalogueChanges(limit = 6) {
+  return (
+    ok(
+      await supabase
+        .from("products")
+        .select("id, name, slug, status, updated_at")
+        .order("updated_at", { ascending: false })
+        .limit(limit),
+      "Couldn't load recent catalogue changes.",
     ) ?? []
   );
 }

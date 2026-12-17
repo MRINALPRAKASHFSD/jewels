@@ -25,7 +25,7 @@ import { inputCls } from "@/components/admin/cms-ui";
 
 export const Route = createFileRoute("/admin/enquiries/$id")({
   head: () => ({
-    meta: [{ title: "Enquiry — Élan Admin" }, { name: "robots", content: "noindex, nofollow" }],
+    meta: [{ title: "Enquiry — Atharava Admin" }, { name: "robots", content: "noindex, nofollow" }],
   }),
   component: () => (
     <RequireAccess resource="enquiries">
@@ -38,12 +38,12 @@ function EnquiryView() {
   const { id } = Route.useParams();
   const user = useAdminUser();
   const qc = useQueryClient();
-  const { data: e, isLoading, isError } = useQuery(enquiryDetail(id));
+  const { data: e, isLoading, isError, refetch } = useQuery(enquiryDetail(id));
   const mutation = useMutation({
     mutationFn: (status: EnquiryStatus) => updateEnquiryStatus(id, status),
     onSuccess: () => qc.invalidateQueries({ queryKey: ["admin"] }),
   });
-  const timeline = useQuery({
+  const timelineQuery = useQuery({
     queryKey: ["admin", "enquiry-timeline", id],
     queryFn: () => enquiryTimeline(id),
   });
@@ -62,8 +62,12 @@ function EnquiryView() {
       <AdminState
         icon="alert"
         title="Couldn't load this enquiry"
-        body="Please refresh the page to try again."
-      />
+        body="Check your connection and try again."
+      >
+        <button className={adminBtnGhost} onClick={() => void refetch()}>
+          Retry
+        </button>
+      </AdminState>
     );
   if (!e)
     return (
@@ -166,21 +170,35 @@ function EnquiryView() {
             </Panel>
           )}
           <Panel title="Activity">
-            <ul className="divide-y divide-border text-xs">
-              {(timeline.data?.activity ?? []).map((a) => (
-                <li key={a.id} className="px-5 py-2.5">
-                  <span className="capitalize">
-                    {a.details?.previous_status} → {a.details?.status}
-                  </span>
-                  <span className="block text-muted-foreground">
-                    {a.actor_email ?? "Staff"} · {new Date(a.created_at).toLocaleString("en-IN")}
-                  </span>
-                </li>
-              ))}
-              {!timeline.data?.activity.length && (
-                <li className="px-5 py-3 text-muted-foreground">No status changes yet.</li>
-              )}
-            </ul>
+            {timelineQuery.isError ? (
+              <AdminState
+                icon="alert"
+                title="Couldn't load activity"
+                body="Retry to load the status history."
+              >
+                <button className={adminBtnGhost} onClick={() => void timelineQuery.refetch()}>
+                  Retry
+                </button>
+              </AdminState>
+            ) : timelineQuery.isLoading ? (
+              <p className="p-5 text-sm text-muted-foreground">Loading activity…</p>
+            ) : (
+              <ul className="divide-y divide-border text-xs">
+                {(timelineQuery.data?.activity ?? []).map((a) => (
+                  <li key={a.id} className="px-5 py-2.5">
+                    <span className="capitalize">
+                      {a.details?.previous_status} → {a.details?.status}
+                    </span>
+                    <span className="block text-muted-foreground">
+                      {a.actor_email ?? "Staff"} · {new Date(a.created_at).toLocaleString("en-IN")}
+                    </span>
+                  </li>
+                ))}
+                {!timelineQuery.data?.activity.length && (
+                  <li className="px-5 py-3 text-muted-foreground">No status changes yet.</li>
+                )}
+              </ul>
+            )}
           </Panel>
         </div>
       </div>
@@ -217,19 +235,33 @@ function EnquiryView() {
             </div>
           </form>
         )}
-        <ul className="divide-y divide-border">
-          {(timeline.data?.notes ?? []).map((n) => (
-            <li key={n.id} className="px-5 py-3">
-              <p className="whitespace-pre-wrap text-sm">{n.body}</p>
-              <p className="mt-1 text-xs text-muted-foreground">
-                {n.author_email ?? "Staff"} · {new Date(n.created_at).toLocaleString("en-IN")}
-              </p>
-            </li>
-          ))}
-          {!timeline.data?.notes.length && (
-            <li className="px-5 py-4 text-sm text-muted-foreground">No notes yet.</li>
-          )}
-        </ul>
+        {timelineQuery.isError ? (
+          <AdminState
+            icon="alert"
+            title="Couldn't load internal notes"
+            body="Retry to load staff notes."
+          >
+            <button className={adminBtnGhost} onClick={() => void timelineQuery.refetch()}>
+              Retry
+            </button>
+          </AdminState>
+        ) : timelineQuery.isLoading ? (
+          <p className="p-5 text-sm text-muted-foreground">Loading notes…</p>
+        ) : (
+          <ul className="divide-y divide-border">
+            {(timelineQuery.data?.notes ?? []).map((n) => (
+              <li key={n.id} className="px-5 py-3">
+                <p className="whitespace-pre-wrap text-sm">{n.body}</p>
+                <p className="mt-1 text-xs text-muted-foreground">
+                  {n.author_email ?? "Staff"} · {new Date(n.created_at).toLocaleString("en-IN")}
+                </p>
+              </li>
+            ))}
+            {!timelineQuery.data?.notes.length && (
+              <li className="px-5 py-4 text-sm text-muted-foreground">No notes yet.</li>
+            )}
+          </ul>
+        )}
       </Panel>
     </div>
   );

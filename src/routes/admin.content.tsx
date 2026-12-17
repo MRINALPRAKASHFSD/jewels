@@ -37,7 +37,7 @@ export const Route = createFileRoute("/admin/content")({
   validateSearch: z.object({ section: z.string().optional() }),
   head: () => ({
     meta: [
-      { title: "Homepage content — Élan Admin" },
+      { title: "Homepage content — Atharava Admin" },
       { name: "robots", content: "noindex, nofollow" },
     ],
   }),
@@ -52,7 +52,7 @@ function ContentPage() {
   const { section } = Route.useSearch();
   const navigate = Route.useNavigate();
   const key = HOME_SECTIONS.some((s) => s.key === section) ? section! : "hero";
-  const { data, isLoading, isError } = useQuery({
+  const { data, isLoading, isError, refetch } = useQuery({
     queryKey: ["admin", "content"],
     queryFn: getContentSections,
   });
@@ -98,8 +98,12 @@ function ContentPage() {
         <AdminState
           icon="alert"
           title="Couldn't load content"
-          body="Please refresh the page to try again."
-        />
+          body="Check your connection and retry."
+        >
+          <button className={adminBtnGhost} onClick={() => void refetch()}>
+            Retry
+          </button>
+        </AdminState>
       ) : isLoading || !row ? (
         <p className="text-sm text-muted-foreground">Loading…</p>
       ) : (
@@ -145,17 +149,26 @@ function SectionEditor({ row }: { row: Row }) {
   const run = async (kind: "draft" | "publish" | "discard") => {
     setBusy(kind);
     try {
+      let draftRemoved = true;
       if (kind === "draft") await saveContentDraft(row.key, content, active);
-      if (kind === "publish") await publishContent(row.key, content, active);
+      if (kind === "publish") {
+        const result = await publishContent(row.key, content, active);
+        draftRemoved = result.draftRemoved;
+      }
       if (kind === "discard") await discardContentDraft(row.key);
       setDirty(false);
-      toast.success(
-        kind === "draft"
-          ? "Draft saved. The live site is unchanged."
-          : kind === "publish"
-            ? "Changes published."
-            : "Draft discarded.",
-      );
+      if (kind === "publish" && !draftRemoved)
+        toast.warning(
+          "Changes are live, but the old draft could not be cleared. Reload before editing again.",
+        );
+      else
+        toast.success(
+          kind === "draft"
+            ? "Draft saved. The live site is unchanged."
+            : kind === "publish"
+              ? "Changes published."
+              : "Draft discarded.",
+        );
       await qc.invalidateQueries({ queryKey: ["admin", "content"] });
       qc.invalidateQueries({ queryKey: ["home-content"] });
     } catch (e) {
