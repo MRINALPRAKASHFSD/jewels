@@ -34,8 +34,7 @@ const SIGN_TTL = 60 * 60 * 24 * 7;
 const STORAGE_RE = /\/storage\/v1\/object\/(?:public|sign)\/([^/]+)\/([^?]+)/;
 
 /**
- * Image buckets are private (workspace policy), readable via a public SELECT policy.
- * Convert stored object URLs into signed URLs in one batch per bucket.
+ * Image buckets are private. Convert stored object URLs into server-signed URLs for public visitors.
  */
 export async function signUrls(
   db: PublicDb,
