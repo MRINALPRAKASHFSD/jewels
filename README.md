@@ -127,7 +127,7 @@ CASHFREE_WEBHOOK_URL=""
 VITE_CASHFREE_ENVIRONMENT="sandbox"
 ```
 
-> **Note:** Never commit `.env` files. Server-only secrets (`SUPABASE_SERVICE_ROLE_KEY`, `CASHFREE_SECRET_KEY`, `ABUSE_KEY_SALT`) must never use the `VITE_` prefix. The public enquiry limiter trusts only the single client IP supplied in `ENQUIRY_CLIENT_IP_HEADER`; configure the hosting ingress to overwrite that header with the actual client IP. The default is Cloudflare's `cf-connecting-ip`.
+> **Note:** Never commit `.env` files. Server-only secrets (`SUPABASE_SERVICE_ROLE_KEY`, `CASHFREE_SECRET_KEY`, `ABUSE_KEY_SALT`) must never use the `VITE_` prefix. Production requires `ENQUIRY_CLIENT_IP_HEADER` to name a single client IP header that the hosting ingress overwrites with the actual client IP. The example uses Cloudflare's `cf-connecting-ip`; verify that the deployed ingress supplies it before enabling enquiry submissions.
 
 ## Database
 

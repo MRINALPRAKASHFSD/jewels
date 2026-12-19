@@ -93,13 +93,12 @@ export function computeAbuseKey(ip: string): string {
  * chains are rejected because their first value can be supplied by a client.
  */
 export function resolveRequesterIp(headers: Headers): string | null {
-  const configuredHeader = (
-    process.env["ENQUIRY_CLIENT_IP_HEADER"] || "cf-connecting-ip"
-  ).toLowerCase();
-  if (!TRUSTED_IP_HEADERS.includes(configuredHeader as (typeof TRUSTED_IP_HEADERS)[number]))
-    return null;
+  const configuredHeader = process.env["ENQUIRY_CLIENT_IP_HEADER"]?.trim().toLowerCase();
+  if (!configuredHeader && process.env["NODE_ENV"] === "production") return null;
+  const header = configuredHeader || "cf-connecting-ip";
+  if (!TRUSTED_IP_HEADERS.includes(header as (typeof TRUSTED_IP_HEADERS)[number])) return null;
 
-  const value = headers.get(configuredHeader)?.trim();
+  const value = headers.get(header)?.trim();
   if (!value || value.includes(",") || isIP(value) === 0) return null;
   return value;
 }

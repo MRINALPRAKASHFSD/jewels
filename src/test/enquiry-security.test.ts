@@ -288,6 +288,19 @@ describe("Enquiry Security & Abuse Protection Suite", () => {
       expect(directSelect.data?.length ?? 0).toBe(0);
     });
 
+    liveIt("denies anonymous execution of the rate-limit RPC", async () => {
+      if (!anonClient) return;
+      const result = await anonClient.rpc("check_and_record_enquiry_rate_limit", {
+        p_abuse_key: computeAbuseKey("192.0.2.42"),
+        p_max_requests: 5,
+        p_window_seconds: 900,
+        p_cooldown_seconds: 15,
+      });
+
+      expect(result.error).not.toBeNull();
+      expect(result.data).toBeNull();
+    });
+
     liveIt("denies anonymous UPDATE and DELETE on an isolated QA enquiry", async () => {
       if (!anonClient || !adminClient) return;
       const { data: created, error: createError } = await adminClient

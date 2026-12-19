@@ -214,6 +214,23 @@ describe("public enquiry abuse protection", () => {
     expect(resolveRequesterIp(new Headers({ "x-real-ip": "198.51.100.8" }))).toBe("198.51.100.8");
   });
 
+  it("requires an explicit trusted proxy header in production", () => {
+    const originalNodeEnv = process.env["NODE_ENV"];
+    try {
+      process.env["NODE_ENV"] = "production";
+      delete process.env["ENQUIRY_CLIENT_IP_HEADER"];
+      expect(resolveRequesterIp(new Headers({ "cf-connecting-ip": "203.0.113.4" }))).toBe(null);
+
+      process.env["ENQUIRY_CLIENT_IP_HEADER"] = "cf-connecting-ip";
+      expect(resolveRequesterIp(new Headers({ "cf-connecting-ip": "203.0.113.4" }))).toBe(
+        "203.0.113.4",
+      );
+    } finally {
+      if (originalNodeEnv === undefined) delete process.env["NODE_ENV"];
+      else process.env["NODE_ENV"] = originalNodeEnv;
+    }
+  });
+
   it("uses a secret-keyed HMAC instead of a reusable public salt", () => {
     const first = computeAbuseKey("192.0.2.40");
     process.env["ABUSE_KEY_SALT"] = "another-test-only-secret";
