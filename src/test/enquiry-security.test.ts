@@ -24,8 +24,27 @@ const SUPABASE_URL = process.env["SUPABASE_URL"] || process.env["VITE_SUPABASE_U
 const SUPABASE_PUBLISHABLE_KEY =
   process.env["SUPABASE_PUBLISHABLE_KEY"] || process.env["VITE_SUPABASE_PUBLISHABLE_KEY"] || "";
 const SUPABASE_SERVICE_ROLE_KEY = process.env["SUPABASE_SERVICE_ROLE_KEY"] || "";
+const SUPABASE_TEST_PROJECT_REF = process.env["SUPABASE_TEST_PROJECT_REF"] || "";
 
-const hasLiveDb = Boolean(SUPABASE_URL && SUPABASE_PUBLISHABLE_KEY && SUPABASE_SERVICE_ROLE_KEY);
+function isDedicatedTestProject(): boolean {
+  try {
+    return (
+      SUPABASE_TEST_PROJECT_REF.length > 0 &&
+      SUPABASE_TEST_PROJECT_REF !== "flumamltbxguvimcairr" &&
+      new URL(SUPABASE_URL).hostname === `${SUPABASE_TEST_PROJECT_REF}.supabase.co`
+    );
+  } catch {
+    return false;
+  }
+}
+
+// Live integration cases create/delete QA rows. Require explicit opt-in and
+// an explicit non-production project ref; production is rejected even if named.
+const hasLiveDb =
+  process.env["RUN_LIVE_DB_TESTS"] === "true" &&
+  Boolean(SUPABASE_URL && SUPABASE_PUBLISHABLE_KEY && SUPABASE_SERVICE_ROLE_KEY) &&
+  isDedicatedTestProject();
+const liveIt = hasLiveDb ? it : it.skip;
 
 const anonClient = hasLiveDb ? createClient(SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY) : null;
 const adminClient = hasLiveDb ? createClient(SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY) : null;
@@ -107,16 +126,16 @@ describe("Enquiry Security & Abuse Protection Suite", () => {
   });
 
   describe("2. Legitimate Enquiry Submission via Server Boundary", () => {
-    it("successfully creates an enquiry with valid contact information", async () => {
+    liveIt("successfully creates a QA enquiry with valid contact information", async () => {
       if (!adminClient) return;
       const uniqueIp = `198.51.100.${Math.floor(Math.random() * 200) + 10}`;
-      const uniqueEmail = `legit-${Date.now()}@example.com`;
+      const uniqueEmail = `qa-enquiry-${Date.now()}@example.invalid`;
       const res = await processEnquirySubmission(
         {
-          name: "Radhika Sen",
+          name: "Issue #2 automated enquiry QA",
           email: uniqueEmail,
           phone: "+91 98765 43210",
-          message: "Interested in the Solitaire Pendant.",
+          message: "Automated test record; no customer or product data.",
           source: "contact_form",
           hp: "",
         },
@@ -130,44 +149,63 @@ describe("Enquiry Security & Abuse Protection Suite", () => {
 
         const { data } = await adminClient.from("enquiries").select("*").eq("id", res.id).single();
         expect(data).toBeDefined();
-        expect(data?.name).toBe("Radhika Sen");
+        expect(data?.name).toBe("Issue #2 automated enquiry QA");
         expect(data?.email).toBe(uniqueEmail);
         expect(data?.status).toBe("new");
         expect(data?.source).toBe("contact_form");
       }
 
-      const abuseKey = computeAbuseKey(uniqueIp, uniqueEmail);
+      const abuseKey = computeAbuseKey(uniqueIp);
       testAbuseKeys.push(abuseKey);
     });
   });
 
   describe("3. Persistent Rate-Limiting & Cooldown Protection", () => {
-    it("enforces a 15-second cooldown between consecutive submissions for the same abuse key", async () => {
-      if (!hasLiveDb) return;
-      const testKey = `test-cooldown-${Date.now()}`;
+    liveIt(
+      "enforces a 15-second cooldown between consecutive submissions for the same abuse key",
+      async () => {
+        const testKey = computeAbuseKey(`192.0.2.${Math.floor(Math.random() * 200) + 10}`);
+        testAbuseKeys.push(testKey);
+
+        const res1 = await checkEnquiryRateLimit(testKey, {
+          maxRequests: 5,
+          windowSeconds: 900,
+          cooldownSeconds: 15,
+        });
+        expect(res1.allowed).toBe(true);
+
+        const res2 = await checkEnquiryRateLimit(testKey, {
+          maxRequests: 5,
+          windowSeconds: 900,
+          cooldownSeconds: 15,
+        });
+        expect(res2.allowed).toBe(false);
+        expect(res2.reason).toBe("cooldown");
+        expect(res2.retryAfter).toBeGreaterThan(0);
+        expect(res2.retryAfter).toBeLessThanOrEqual(15);
+      },
+    );
+
+    liveIt("serializes concurrent attempts for the same abuse key", async () => {
+      const testKey = computeAbuseKey(`203.0.113.${Math.floor(Math.random() * 200) + 10}`);
       testAbuseKeys.push(testKey);
 
-      const res1 = await checkEnquiryRateLimit(testKey, {
-        maxRequests: 5,
-        windowSeconds: 900,
-        cooldownSeconds: 15,
-      });
-      expect(res1.allowed).toBe(true);
+      const results = await Promise.all(
+        Array.from({ length: 8 }, () =>
+          checkEnquiryRateLimit(testKey, {
+            maxRequests: 5,
+            windowSeconds: 900,
+            cooldownSeconds: 0,
+          }),
+        ),
+      );
 
-      const res2 = await checkEnquiryRateLimit(testKey, {
-        maxRequests: 5,
-        windowSeconds: 900,
-        cooldownSeconds: 15,
-      });
-      expect(res2.allowed).toBe(false);
-      expect(res2.reason).toBe("cooldown");
-      expect(res2.retryAfter).toBeGreaterThan(0);
-      expect(res2.retryAfter).toBeLessThanOrEqual(15);
+      expect(results.filter((result) => result.allowed)).toHaveLength(5);
+      expect(results.filter((result) => !result.allowed)).toHaveLength(3);
     });
 
-    it("enforces maximum 5 submissions within the 15-minute rolling window", async () => {
-      if (!hasLiveDb) return;
-      const testKey = `test-limit-${Date.now()}`;
+    liveIt("enforces maximum 5 submissions within the 15-minute rolling window", async () => {
+      const testKey = computeAbuseKey(`198.51.100.${Math.floor(Math.random() * 200) + 10}`);
       testAbuseKeys.push(testKey);
 
       for (let i = 1; i <= 5; i++) {
@@ -189,45 +227,47 @@ describe("Enquiry Security & Abuse Protection Suite", () => {
       expect(res6.retryAfter).toBeGreaterThan(0);
     });
 
-    it("returns user-friendly error without leaking internal secrets when throttled", async () => {
-      if (!hasLiveDb) return;
-      const uniqueIp = `203.0.113.${Math.floor(Math.random() * 200) + 10}`;
-      const email = `throttle-${Date.now()}@example.com`;
+    liveIt(
+      "returns user-friendly error without leaking internal secrets when throttled",
+      async () => {
+        const uniqueIp = `203.0.113.${Math.floor(Math.random() * 200) + 10}`;
+        const email = `qa-throttle-${Date.now()}@example.invalid`;
 
-      const first = await processEnquirySubmission(
-        {
-          name: "Test Client",
-          email,
-          message: "First message",
-        },
-        uniqueIp,
-      );
-      expect(first.ok).toBe(true);
-      if (first.ok) createdEnquiryIds.push(first.id);
-
-      testAbuseKeys.push(computeAbuseKey(uniqueIp, email));
-
-      const second = await processEnquirySubmission(
-        {
-          name: "Test Client",
-          email,
-          message: "Second immediate message",
-        },
-        uniqueIp,
-      );
-
-      expect(second.ok).toBe(false);
-      if (!second.ok) {
-        expect(second.error).toBe(
-          "You have submitted too many enquiries recently. Please wait a few minutes before trying again.",
+        const first = await processEnquirySubmission(
+          {
+            name: "Issue #2 automated enquiry QA",
+            email,
+            message: "First message",
+          },
+          uniqueIp,
         );
-        expect(second.retryAfter).toBeDefined();
-      }
-    });
+        expect(first.ok).toBe(true);
+        if (first.ok) createdEnquiryIds.push(first.id);
+
+        testAbuseKeys.push(computeAbuseKey(uniqueIp));
+
+        const second = await processEnquirySubmission(
+          {
+            name: "Issue #2 automated enquiry QA",
+            email,
+            message: "Second immediate message",
+          },
+          uniqueIp,
+        );
+
+        expect(second.ok).toBe(false);
+        if (!second.ok) {
+          expect(second.error).toBe(
+            "You have submitted too many enquiries recently. Please wait a few minutes before trying again.",
+          );
+          expect(second.retryAfter).toBeDefined();
+        }
+      },
+    );
   });
 
   describe("4. Database-Level Boundary: Direct PostgREST Denial & Staff RLS", () => {
-    it("denies direct anonymous INSERT on public.enquiries via PostgREST", async () => {
+    liveIt("denies direct anonymous INSERT on public.enquiries via PostgREST", async () => {
       if (!anonClient) return;
       const directAttempt = await anonClient.from("enquiries").insert({
         name: "Direct PostgREST Attacker",
@@ -242,19 +282,55 @@ describe("Enquiry Security & Abuse Protection Suite", () => {
       expect(directAttempt.error?.message).toMatch(/permission denied/i);
     });
 
-    it("denies direct anonymous SELECT on public.enquiries via PostgREST", async () => {
+    liveIt("denies direct anonymous SELECT on public.enquiries via PostgREST", async () => {
       if (!anonClient) return;
       const directSelect = await anonClient.from("enquiries").select("id, name, email");
       expect(directSelect.data?.length ?? 0).toBe(0);
     });
 
-    it("allows staff/admin SELECT, UPDATE and DELETE on public.enquiries", async () => {
+    liveIt("denies anonymous UPDATE and DELETE on an isolated QA enquiry", async () => {
+      if (!anonClient || !adminClient) return;
+      const { data: created, error: createError } = await adminClient
+        .from("enquiries")
+        .insert({
+          name: "Issue #2 automated enquiry QA",
+          email: `qa-anon-write-${Date.now()}@example.invalid`,
+          message: "Automated test record; no customer or product data.",
+          source: "contact_form",
+          status: "new",
+        })
+        .select("id")
+        .single();
+      expect(createError).toBeNull();
+      expect(created?.id).toBeDefined();
+      const testId = created!.id;
+      createdEnquiryIds.push(testId);
+
+      const updateAttempt = await anonClient
+        .from("enquiries")
+        .update({ status: "contacted" })
+        .eq("id", testId);
+      const deleteAttempt = await anonClient.from("enquiries").delete().eq("id", testId);
+      const { data: remaining, error: readError } = await adminClient
+        .from("enquiries")
+        .select("id, status")
+        .eq("id", testId)
+        .single();
+
+      expect(readError).toBeNull();
+      expect(remaining).toMatchObject({ id: testId, status: "new" });
+      expect([null, "42501"]).toContain(updateAttempt.error?.code ?? null);
+      expect([null, "42501"]).toContain(deleteAttempt.error?.code ?? null);
+    });
+
+    liveIt("allows service-role verification of the enquiry workflow", async () => {
       if (!adminClient) return;
       const { data: created, error: cErr } = await adminClient
         .from("enquiries")
         .insert({
-          name: "Workflow Test",
-          email: "workflow@example.com",
+          name: "Issue #2 automated enquiry QA",
+          email: `qa-workflow-${Date.now()}@example.invalid`,
+          message: "Automated test record; no customer or product data.",
           source: "contact_form",
           status: "new",
         })
@@ -264,6 +340,7 @@ describe("Enquiry Security & Abuse Protection Suite", () => {
       expect(cErr).toBeNull();
       expect(created?.id).toBeDefined();
       const testId = created!.id;
+      createdEnquiryIds.push(testId);
 
       const { data: read, error: rErr } = await adminClient
         .from("enquiries")

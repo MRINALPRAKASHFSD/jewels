@@ -8,10 +8,28 @@
  */
 import { z } from "zod";
 import crypto from "node:crypto";
+import { isIP } from "node:net";
 import { supabaseAdmin } from "@/integrations/supabase/client.server";
 
 export const ENQUIRY_SOURCES = ["whatsapp", "contact_form", "appointment", "product_page"] as const;
 export type EnquirySource = (typeof ENQUIRY_SOURCES)[number];
+const MAX_ENQUIRY_PAYLOAD_BYTES = 4096;
+const TRUSTED_IP_HEADERS = ["cf-connecting-ip", "x-real-ip", "x-forwarded-for"] as const;
+
+const phoneSchema = z
+  .string()
+  .trim()
+  .max(30, "Phone number cannot exceed 30 characters.")
+  .regex(/^[\d\s+().-]*$/, "Please enter a valid phone number.")
+  .refine(
+    (value) => {
+      const digitCount = value.replace(/\D/g, "").length;
+      return value.length === 0 || (digitCount >= 7 && digitCount <= 15);
+    },
+    {
+      message: "Please enter a valid phone number.",
+    },
+  );
 
 export const enquiryInputSchema = z
   .object({
@@ -27,13 +45,7 @@ export const enquiryInputSchema = z
       .max(255, "Email cannot exceed 255 characters.")
       .optional()
       .or(z.literal("")),
-    phone: z
-      .string()
-      .trim()
-      .max(30, "Phone number cannot exceed 30 characters.")
-      .regex(/^[\d\s+().-]*$/, "Please enter a valid phone number.")
-      .optional()
-      .or(z.literal("")),
+    phone: phoneSchema.optional().or(z.literal("")),
     message: z
       .string()
       .trim()
@@ -50,6 +62,7 @@ export const enquiryInputSchema = z
     // Honeypot field: must be empty for legitimate users
     hp: z.string().optional().default(""),
   })
+  .strict()
   .refine(
     (data) => (data.email && data.email.length > 0) || (data.phone && data.phone.length > 0),
     {
@@ -65,14 +78,30 @@ export type EnquirySubmissionResult =
   { ok: true; id: string; message: string } | { ok: false; error: string; retryAfter?: number };
 
 /**
- * Derives a privacy-conscious salted hash from the client IP and optional contact info.
+ * Derives a privacy-conscious keyed hash from the trusted client IP.
  * Raw IP addresses are NEVER persisted into the database.
  */
-export function computeAbuseKey(ip: string, contact?: string | null): string {
-  const salt = process.env["ABUSE_KEY_SALT"] || "elan-jewels-enquiry-salt-v1";
-  const cleanIp = ip.trim().toLowerCase();
-  const cleanContact = contact ? contact.trim().toLowerCase() : "";
-  return crypto.createHash("sha256").update(`${salt}:${cleanIp}:${cleanContact}`).digest("hex");
+export function computeAbuseKey(ip: string): string {
+  const secret = process.env["ABUSE_KEY_SALT"] || process.env["SUPABASE_SERVICE_ROLE_KEY"];
+  if (!secret) throw new Error("Enquiry abuse protection is not configured.");
+  return crypto.createHmac("sha256", secret).update(ip.trim().toLowerCase()).digest("hex");
+}
+
+/**
+ * Accept only one valid client IP from a configured reverse-proxy header.
+ * The ingress must overwrite the selected header; comma-separated forwarded
+ * chains are rejected because their first value can be supplied by a client.
+ */
+export function resolveRequesterIp(headers: Headers): string | null {
+  const configuredHeader = (
+    process.env["ENQUIRY_CLIENT_IP_HEADER"] || "cf-connecting-ip"
+  ).toLowerCase();
+  if (!TRUSTED_IP_HEADERS.includes(configuredHeader as (typeof TRUSTED_IP_HEADERS)[number]))
+    return null;
+
+  const value = headers.get(configuredHeader)?.trim();
+  if (!value || value.includes(",") || isIP(value) === 0) return null;
+  return value;
 }
 
 /**
@@ -82,33 +111,48 @@ export function computeAbuseKey(ip: string, contact?: string | null): string {
 export async function checkEnquiryRateLimit(
   abuseKey: string,
   options: { maxRequests?: number; windowSeconds?: number; cooldownSeconds?: number } = {},
-): Promise<{ allowed: boolean; reason?: "cooldown" | "rate_limit"; retryAfter?: number }> {
+): Promise<{
+  allowed: boolean;
+  reason?: "cooldown" | "rate_limit" | "unavailable";
+  retryAfter?: number;
+}> {
   const { maxRequests = 5, windowSeconds = 900, cooldownSeconds = 15 } = options;
 
-  const { data, error } = await supabaseAdmin.rpc("check_and_record_enquiry_rate_limit", {
-    p_abuse_key: abuseKey,
-    p_max_requests: maxRequests,
-    p_window_seconds: windowSeconds,
-    p_cooldown_seconds: cooldownSeconds,
-  });
+  let data;
+  let error;
+  try {
+    ({ data, error } = await supabaseAdmin.rpc("check_and_record_enquiry_rate_limit", {
+      p_abuse_key: abuseKey,
+      p_max_requests: maxRequests,
+      p_window_seconds: windowSeconds,
+      p_cooldown_seconds: cooldownSeconds,
+    }));
+  } catch {
+    console.error("[enquiry.server] Rate limit evaluation failed.");
+    return { allowed: false, reason: "unavailable", retryAfter: 60 };
+  }
 
   if (error) {
-    console.error("[enquiry.server] Rate limit evaluation error:", error);
+    console.error("[enquiry.server] Rate limit evaluation failed.", { code: error.code });
     // If the database rate-limit procedure encounters an unexpected error,
     // fail securely rather than allowing an unmonitored flood.
     return {
       allowed: false,
-      reason: "rate_limit",
+      reason: "unavailable",
       retryAfter: 60,
     };
   }
 
   const res = data as {
     allowed: boolean;
-    reason?: "cooldown" | "rate_limit";
+    reason?: "cooldown" | "rate_limit" | "unavailable";
     retry_after?: number;
   };
-  const result: { allowed: boolean; reason?: "cooldown" | "rate_limit"; retryAfter?: number } = {
+  const result: {
+    allowed: boolean;
+    reason?: "cooldown" | "rate_limit" | "unavailable";
+    retryAfter?: number;
+  } = {
     allowed: !!res?.allowed,
   };
   if (res?.reason !== undefined) result.reason = res.reason;
@@ -123,6 +167,20 @@ export async function processEnquirySubmission(
   rawInput: unknown,
   explicitIp?: string,
 ): Promise<EnquirySubmissionResult> {
+  // Server functions receive deserialized values, so bound both the shape and
+  // serialized size before schema validation to reject malformed payloads.
+  let payloadSize: number;
+  try {
+    const serialized = JSON.stringify(rawInput);
+    if (typeof serialized !== "string") return { ok: false, error: "Invalid submission." };
+    payloadSize = Buffer.byteLength(serialized, "utf8");
+  } catch {
+    return { ok: false, error: "Invalid submission." };
+  }
+  if (payloadSize > MAX_ENQUIRY_PAYLOAD_BYTES) {
+    return { ok: false, error: "Invalid submission." };
+  }
+
   // 1. Validate fields with Zod
   const parseResult = enquiryInputSchema.safeParse(rawInput);
   if (!parseResult.success) {
@@ -143,19 +201,33 @@ export async function processEnquirySubmission(
     try {
       const { getRequest } = await import("@tanstack/react-start/server");
       const req = getRequest();
-      const xForwarded = req?.headers?.get("x-forwarded-for");
-      ip =
-        (xForwarded ? xForwarded.split(",")[0]?.trim() : null) ||
-        req?.headers?.get("cf-connecting-ip") ||
-        req?.headers?.get("x-real-ip") ||
-        "127.0.0.1";
+      ip = req ? (resolveRequesterIp(req.headers) ?? undefined) : undefined;
+      if (!ip && process.env["NODE_ENV"] !== "production") ip = "127.0.0.1";
     } catch {
-      ip = "127.0.0.1";
+      ip = undefined;
     }
   }
+  if (!ip || isIP(ip.trim()) === 0) {
+    console.error("[enquiry.server] No trusted client IP was available.");
+    return {
+      ok: false,
+      error:
+        "We could not process your enquiry right now. Please try again or contact us directly on WhatsApp.",
+    };
+  }
 
-  // 4. Compute privacy-preserving abuse key
-  const abuseKey = computeAbuseKey(ip, data.email || data.phone);
+  // 4. Compute an IP-only abuse key so changing contact fields cannot bypass limits.
+  let abuseKey: string;
+  try {
+    abuseKey = computeAbuseKey(ip);
+  } catch {
+    console.error("[enquiry.server] Abuse protection secret is not configured.");
+    return {
+      ok: false,
+      error:
+        "We could not process your enquiry right now. Please try again or contact us directly on WhatsApp.",
+    };
+  }
 
   // 5. Evaluate persistent rate limiting
   const rateLimitResult = await checkEnquiryRateLimit(abuseKey);
@@ -163,7 +235,9 @@ export async function processEnquirySubmission(
     const retryErr: { ok: false; error: string; retryAfter?: number } = {
       ok: false,
       error:
-        "You have submitted too many enquiries recently. Please wait a few minutes before trying again.",
+        rateLimitResult.reason === "cooldown" || rateLimitResult.reason === "rate_limit"
+          ? "You have submitted too many enquiries recently. Please wait a few minutes before trying again."
+          : "We could not process your enquiry right now. Please try again or contact us directly on WhatsApp.",
     };
     if (rateLimitResult.retryAfter !== undefined) retryErr.retryAfter = rateLimitResult.retryAfter;
     return retryErr;
@@ -180,14 +254,25 @@ export async function processEnquirySubmission(
     status: "new" as const,
   };
 
-  const { data: inserted, error: insertError } = await supabaseAdmin
-    .from("enquiries")
-    .insert(insertPayload)
-    .select("id")
-    .single();
+  let inserted;
+  let insertError;
+  try {
+    ({ data: inserted, error: insertError } = await supabaseAdmin
+      .from("enquiries")
+      .insert(insertPayload)
+      .select("id")
+      .single());
+  } catch {
+    console.error("[enquiry.server] Insert failed.");
+    return {
+      ok: false,
+      error:
+        "We could not process your enquiry right now. Please try again or contact us directly on WhatsApp.",
+    };
+  }
 
   if (insertError || !inserted) {
-    console.error("[enquiry.server] Insert error:", insertError);
+    console.error("[enquiry.server] Insert failed.", { code: insertError?.code ?? "unknown" });
     return {
       ok: false,
       error:
