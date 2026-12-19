@@ -12,53 +12,49 @@
  *
  * Copyright © 2026 Mrinal Prakash. All rights reserved.
  */
-import { describe, it, expect, afterAll } from "vitest";
+import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { createClient } from "@supabase/supabase-js";
+import {
+  getStagingSupabaseTarget,
+  useStagingSupabaseTarget,
+} from "@/test/helpers/supabase-staging-target";
 import {
   processEnquirySubmission,
   computeAbuseKey,
   checkEnquiryRateLimit,
 } from "@/lib/enquiry.server";
 
-const SUPABASE_URL = process.env["SUPABASE_URL"] || process.env["VITE_SUPABASE_URL"] || "";
-const SUPABASE_PUBLISHABLE_KEY =
-  process.env["SUPABASE_PUBLISHABLE_KEY"] || process.env["VITE_SUPABASE_PUBLISHABLE_KEY"] || "";
-const SUPABASE_SERVICE_ROLE_KEY = process.env["SUPABASE_SERVICE_ROLE_KEY"] || "";
-const SUPABASE_TEST_PROJECT_REF = process.env["SUPABASE_TEST_PROJECT_REF"] || "";
-
-function isDedicatedTestProject(): boolean {
-  try {
-    return (
-      SUPABASE_TEST_PROJECT_REF.length > 0 &&
-      SUPABASE_TEST_PROJECT_REF !== "flumamltbxguvimcairr" &&
-      new URL(SUPABASE_URL).hostname === `${SUPABASE_TEST_PROJECT_REF}.supabase.co`
-    );
-  } catch {
-    return false;
-  }
-}
-
-// Live integration cases create/delete QA rows. Require explicit opt-in and
-// an explicit non-production project ref; production is rejected even if named.
-const hasLiveDb =
-  process.env["RUN_LIVE_DB_TESTS"] === "true" &&
-  Boolean(SUPABASE_URL && SUPABASE_PUBLISHABLE_KEY && SUPABASE_SERVICE_ROLE_KEY) &&
-  isDedicatedTestProject();
+// Never fall back to generic app variables: local .env may target production.
+// An invalid explicit opt-in throws before any client can make a request.
+const stagingTarget = getStagingSupabaseTarget("RUN_LIVE_DB_TESTS");
+const hasLiveDb = stagingTarget !== null;
 const liveIt = hasLiveDb ? it : it.skip;
 
-const anonClient = hasLiveDb ? createClient(SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY) : null;
-const adminClient = hasLiveDb ? createClient(SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY) : null;
+const anonClient = stagingTarget
+  ? createClient(stagingTarget.url, stagingTarget.publishableKey)
+  : null;
+const adminClient = stagingTarget
+  ? createClient(stagingTarget.url, stagingTarget.serviceRoleKey)
+  : null;
 
 const createdEnquiryIds: string[] = [];
 const testAbuseKeys: string[] = [];
+let restoreStagingEnv: (() => void) | null = null;
+
+beforeAll(() => {
+  if (stagingTarget) restoreStagingEnv = useStagingSupabaseTarget(stagingTarget);
+});
 
 afterAll(async () => {
-  if (!adminClient) return;
-  if (createdEnquiryIds.length > 0) {
-    await adminClient.from("enquiries").delete().in("id", createdEnquiryIds);
-  }
-  if (testAbuseKeys.length > 0) {
-    await adminClient.from("enquiry_rate_limits").delete().in("abuse_key", testAbuseKeys);
+  try {
+    if (adminClient && createdEnquiryIds.length > 0) {
+      await adminClient.from("enquiries").delete().in("id", createdEnquiryIds);
+    }
+    if (adminClient && testAbuseKeys.length > 0) {
+      await adminClient.from("enquiry_rate_limits").delete().in("abuse_key", testAbuseKeys);
+    }
+  } finally {
+    restoreStagingEnv?.();
   }
 });
 

@@ -17,16 +17,16 @@ import fs from "node:fs";
 import path from "node:path";
 import { createClient } from "@supabase/supabase-js";
 import type { Database } from "@/integrations/supabase/types";
+import { getStagingSupabaseTarget } from "@/test/helpers/supabase-staging-target";
 
 const MIGRATION_PATH = path.resolve(
   process.cwd(),
   "supabase/migrations/20261023000000_remediate_admin_orders_security_definer.sql",
 );
 
-const SUPABASE_URL = process.env["SUPABASE_URL"] || process.env["VITE_SUPABASE_URL"] || "";
-const SUPABASE_PUBLISHABLE_KEY =
-  process.env["SUPABASE_PUBLISHABLE_KEY"] || process.env["VITE_SUPABASE_PUBLISHABLE_KEY"] || "";
-const SUPABASE_SERVICE_ROLE_KEY = process.env["SUPABASE_SERVICE_ROLE_KEY"] || "";
+// Integration checks use only a separately configured staging target.
+const stagingTarget = getStagingSupabaseTarget("RUN_LIVE_DB_TESTS");
+const liveIt = stagingTarget ? it : it.skip;
 
 describe("public.admin_orders Security & RLS Regression Suite", () => {
   describe("1. Static Migration Security Audit", () => {
@@ -99,13 +99,8 @@ describe("public.admin_orders Security & RLS Regression Suite", () => {
   });
 
   describe("3. Database Boundary Integration Verification", () => {
-    it("denies anonymous PostgREST access to public.admin_orders", async () => {
-      if (!SUPABASE_URL || !SUPABASE_PUBLISHABLE_KEY) {
-        // Skip live request if environment variables are not configured in test runner
-        return;
-      }
-
-      const anonClient = createClient<Database>(SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY);
+    liveIt("denies anonymous PostgREST access to public.admin_orders", async () => {
+      const anonClient = createClient<Database>(stagingTarget!.url, stagingTarget!.publishableKey);
       const res = await anonClient.from("admin_orders").select("*");
 
       // Either PostgREST denies access due to REVOKE (42501 error)
@@ -117,12 +112,8 @@ describe("public.admin_orders Security & RLS Regression Suite", () => {
       }
     });
 
-    it("allows service-role (backend) queries to operate unimpeded", async () => {
-      if (!SUPABASE_URL || !SUPABASE_SERVICE_ROLE_KEY) {
-        return;
-      }
-
-      const adminClient = createClient<Database>(SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY);
+    liveIt("allows service-role (backend) queries to operate unimpeded", async () => {
+      const adminClient = createClient<Database>(stagingTarget!.url, stagingTarget!.serviceRoleKey);
       const res = await adminClient.from("admin_orders").select("id, order_status").limit(1);
 
       // Service role bypasses RLS cleanly
