@@ -110,7 +110,9 @@ describe("payment order persistence", () => {
   });
 
   it("uses only a published database product and its purchase availability", async () => {
-    await expect(getProductPrice("123e4567-e89b-12d3-a456-426614174001")).resolves.toEqual({
+    await expect(
+      getProductPrice("123e4567-e89b-12d3-a456-426614174001", "heritage-ring"),
+    ).resolves.toEqual({
       id: "123e4567-e89b-12d3-a456-426614174001",
       slug: "heritage-ring",
       name: "Heritage Ring",
@@ -121,9 +123,9 @@ describe("payment order persistence", () => {
 
   it("fails closed on database errors, unavailable products, and price-on-request records", async () => {
     state.productResult = { data: null, error: { message: "database details" } };
-    await expect(getProductPrice("123e4567-e89b-12d3-a456-426614174001")).rejects.toThrow(
-      "This product is not available for checkout.",
-    );
+    await expect(
+      getProductPrice("123e4567-e89b-12d3-a456-426614174001", "heritage-ring"),
+    ).rejects.toThrow("This product is not available for checkout.");
 
     state.productResult = {
       data: {
@@ -137,9 +139,15 @@ describe("payment order persistence", () => {
       },
       error: null,
     };
-    await expect(getProductPrice("123e4567-e89b-12d3-a456-426614174001")).rejects.toThrow(
-      "This product is not available for checkout.",
-    );
+    await expect(
+      getProductPrice("123e4567-e89b-12d3-a456-426614174001", "heritage-ring"),
+    ).rejects.toThrow("This product is not available for checkout.");
+  });
+
+  it("rejects a product ID and display slug that refer to different products", async () => {
+    await expect(
+      getProductPrice("123e4567-e89b-12d3-a456-426614174001", "another-products-slug"),
+    ).rejects.toThrow("This product is not available for checkout.");
   });
 
   it("rejects sold-out products before an order is created", async () => {
@@ -152,7 +160,9 @@ describe("payment order persistence", () => {
       availability: "sold-out",
       status: "published",
     };
-    await expect(getProductPrice("123e4567-e89b-12d3-a456-426614174001")).rejects.toThrow();
+    await expect(
+      getProductPrice("123e4567-e89b-12d3-a456-426614174001", "heritage-ring"),
+    ).rejects.toThrow();
   });
 
   it("removes an order if writing its required item snapshot fails", async () => {

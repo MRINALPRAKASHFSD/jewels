@@ -18,7 +18,7 @@ import { productQuery } from "@/lib/catalog.queries";
 import { useSuspenseQuery } from "@tanstack/react-query";
 import { initiateCheckout } from "@/lib/payment/payment.functions";
 import { formatProductPrice } from "@/data/catalog";
-import { ArrowLeft, Lock, ShieldCheck } from "lucide-react";
+import { ArrowLeft, Lock } from "lucide-react";
 import { cn } from "@/lib/utils";
 
 const searchSchema = z.object({
@@ -111,6 +111,7 @@ function CheckoutPage() {
       const result = await initiateCheckout({
         data: {
           productId,
+          productSlug: slug,
           customerName: values.name,
           customerEmail: values.email,
           customerPhone: values.phone,
@@ -258,9 +259,9 @@ function CheckoutPage() {
   );
 }
 
-function CheckoutProductCard({ slug }: { productId: string; slug: string }) {
+function CheckoutProductCard({ productId, slug }: { productId: string; slug: string }) {
   const { data } = useSuspenseQuery(productQuery(slug));
-  if (!data?.product) return null;
+  if (!data?.product || data.product.id !== productId) return null;
   const p = data.product;
   const img = p.images[0] ?? p.thumbnail;
   return (
@@ -278,9 +279,9 @@ function CheckoutProductCard({ slug }: { productId: string; slug: string }) {
   );
 }
 
-function OrderSummary({ slug }: { productId: string; slug: string }) {
+function OrderSummary({ productId, slug }: { productId: string; slug: string }) {
   const { data } = useSuspenseQuery(productQuery(slug));
-  if (!data?.product) return null;
+  if (!data?.product || data.product.id !== productId) return null;
   const p = data.product;
   const price = p.price ?? 0;
   return (
@@ -288,44 +289,24 @@ function OrderSummary({ slug }: { productId: string; slug: string }) {
       <p className="eyebrow text-muted-foreground mb-6">Order summary</p>
       <div className="space-y-4 text-sm">
         <div className="flex justify-between gap-4">
-          <span className="text-muted-foreground">{p.name}</span>
+          <span className="text-muted-foreground">Product price</span>
           <span className="tabular-nums">{formatProductPrice(p)}</span>
         </div>
-        <div className="flex justify-between gap-4">
-          <span className="text-muted-foreground">Shipping</span>
-          <span className="text-green-700 font-medium">Complimentary</span>
-        </div>
-        <div className="flex justify-between gap-4">
-          <span className="text-muted-foreground">Insurance</span>
-          <span className="text-green-700 font-medium">Included</span>
-        </div>
         <div className="border-t border-border pt-4 flex justify-between gap-4 font-medium">
-          <span>Total</span>
+          <span>Amount due</span>
           <span className="tabular-nums">₹{price.toLocaleString("en-IN")}</span>
-        </div>
-      </div>
-
-      <div className="mt-8 space-y-3">
-        <div className="flex items-start gap-3 text-xs text-muted-foreground">
-          <ShieldCheck className="h-4 w-4 mt-0.5 flex-shrink-0 text-foreground/60" />
-          <span>Fully insured delivery across India</span>
-        </div>
-        <div className="flex items-start gap-3 text-xs text-muted-foreground">
-          <ShieldCheck className="h-4 w-4 mt-0.5 flex-shrink-0 text-foreground/60" />
-          <span>Exchange within 14 days in original condition</span>
-        </div>
-        <div className="flex items-start gap-3 text-xs text-muted-foreground">
-          <ShieldCheck className="h-4 w-4 mt-0.5 flex-shrink-0 text-foreground/60" />
-          <span>BIS Hallmarked & certified</span>
         </div>
       </div>
 
       <div className="mt-8 border-t border-border pt-6">
         <p className="text-xs text-muted-foreground">
-          We accept UPI, Credit Cards, Debit Cards, and Net Banking through Cashfree, a PCI-DSS
-          compliant payment gateway.
+          Shipping, delivery, and after-sales terms have not been approved. Contact the team before
+          placing an order.
         </p>
       </div>
+      <p className="mt-4 text-xs text-muted-foreground">
+        Complete payment through Cashfree's hosted checkout.
+      </p>
     </div>
   );
 }

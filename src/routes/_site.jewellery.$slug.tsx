@@ -108,40 +108,7 @@ function ProductPage() {
         </dl>
       ),
     },
-    {
-      id: "craft",
-      title: "Craftsmanship",
-      body: (
-        <p>
-          Drawn by hand, then made by a single master karigar in our atelier. Every stone is set and
-          every surface finished by hand before the piece is inspected and hallmarked.
-        </p>
-      ),
-    },
-    {
-      id: "care",
-      title: "Care Guide",
-      body: p.care ? (
-        <p>{p.care}</p>
-      ) : (
-        <p>
-          Store separately. Remove before swimming or applying perfume, and clean gently with a
-          soft, dry cloth.
-        </p>
-      ),
-    },
-    {
-      id: "shipping",
-      title: "Shipping & Returns",
-      body: p.shipping ? (
-        <p>{p.shipping}</p>
-      ) : (
-        <p>
-          Complimentary insured shipping across India. Made-to-order pieces are delivered in 4–6
-          weeks. Ready pieces may be exchanged within 14 days in original condition.
-        </p>
-      ),
-    },
+    ...(p.care?.trim() ? [{ id: "care", title: "Care Guide", body: <p>{p.care}</p> }] : []),
   ];
 
   return (
@@ -226,8 +193,10 @@ function ProductPage() {
                 </div>
                 <p className="mt-4 text-xs text-muted-foreground">
                   {p.availability === "made-to-order"
-                    ? "Made to order · 4–6 weeks"
-                    : "Ready to ship · Complimentary insured delivery"}
+                    ? "Made to order"
+                    : p.availability === "sold-out"
+                      ? "Currently unavailable"
+                      : "In stock"}
                 </p>
               </Reveal>
 

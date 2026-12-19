@@ -158,9 +158,9 @@ export const productDetails = (p: CatalogProduct) => [
     label: "Availability",
     value:
       p.availability === "made-to-order"
-        ? "Made to order · 4–6 weeks"
+        ? "Made to order"
         : p.availability === "sold-out"
           ? "Currently unavailable"
-          : "Ready to ship",
+          : "In stock",
   },
 ];

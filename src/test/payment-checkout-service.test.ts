@@ -28,6 +28,7 @@ const productId = "123e4567-e89b-12d3-a456-426614174001";
 
 const input = {
   productId,
+  productSlug: "heritage-ring",
   customerName: "Asha Sharma",
   customerEmail: "asha@example.com",
   customerPhone: "9876543210",
@@ -72,6 +73,7 @@ describe("checkout session orchestration with mocked persistence and Cashfree", 
         items: [expect.objectContaining({ unitPrice: 12500, quantity: 1 })],
       }),
     );
+    expect(mocks.getProductPrice).toHaveBeenCalledWith(productId, "heritage-ring");
     expect(mocks.createCashfreeOrder).toHaveBeenCalledWith(
       expect.objectContaining({
         orderId,

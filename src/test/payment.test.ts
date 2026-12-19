@@ -17,17 +17,20 @@ describe("Cashfree checkout validation", () => {
   it("accepts guest/customer contact fields and normalizes email", () => {
     const result = initiateCheckoutSchema.parse({
       productId: "123e4567-e89b-12d3-a456-426614174000",
+      productSlug: "celestial-ring",
       customerName: "  Asha Sharma  ",
       customerEmail: " ASHA@EXAMPLE.COM ",
       customerPhone: "9876543210",
     });
     expect(result.customerName).toBe("Asha Sharma");
     expect(result.customerEmail).toBe("asha@example.com");
+    expect(result.productSlug).toBe("celestial-ring");
   });
 
   it("rejects malformed email, short phone, empty names, and invalid product IDs", () => {
     const result = initiateCheckoutSchema.safeParse({
       productId: "not-a-uuid",
+      productSlug: "invalid slug",
       customerName: " ",
       customerEmail: "not-an-email",
       customerPhone: "123",
@@ -38,6 +41,7 @@ describe("Cashfree checkout validation", () => {
   it("does not accept client amounts, ownership IDs, or callback origins", () => {
     const result = initiateCheckoutSchema.parse({
       productId: "123e4567-e89b-12d3-a456-426614174000",
+      productSlug: "celestial-ring",
       customerName: "Asha Sharma",
       customerEmail: "asha@example.com",
       customerPhone: "9876543210",

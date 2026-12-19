@@ -249,10 +249,9 @@ function ContactPage() {
             <div className="border-t border-border pt-8 space-y-4 text-xs text-muted-foreground leading-relaxed">
               <p className="eyebrow text-foreground">Private Consultations</p>
               <p>
-                Appointments are held by prior arrangement at the atelier. Bespoke commissions
-                typically require 4–6 weeks from design approval.
+                Contact the team to ask about consultation availability and timing for bespoke
+                enquiries.
               </p>
-              <p className="text-foreground/70">Response time: Usually within 2 business hours.</p>
             </div>
           </Reveal>
         </div>
