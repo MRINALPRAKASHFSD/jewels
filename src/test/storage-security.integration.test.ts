@@ -1,20 +1,22 @@
 /**
- * Live Storage RLS test; never runs unless STORAGE_SECURITY_LIVE=true.
- * Against production, require SUPABASE_PROJECT_REF=flumamltbxguvimcairr explicitly.
+ * Live Storage RLS test; never runs unless STORAGE_SECURITY_LIVE=true and the
+ * shared guard verifies dedicated SUPABASE_TEST_* staging configuration.
  * It creates only temporary confirmed QA accounts and __security_qa__ objects,
- * then removes them. Run with: STORAGE_SECURITY_LIVE=true SUPABASE_PROJECT_REF=flumamltbxguvimcairr
- * node --env-file=.env ./node_modules/vitest/vitest.mjs run src/test/storage-security.integration.test.ts
+ * then removes them. Never target production or use generic app credentials.
  */
 import { randomUUID } from "node:crypto";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { createClient, type SupabaseClient } from "@supabase/supabase-js";
 import { publicDb, resolveUrl, signUrls } from "@/lib/catalog.server";
 import type { Database } from "@/integrations/supabase/types";
+import {
+  getStagingSupabaseTarget,
+  useStagingSupabaseTarget,
+} from "@/test/helpers/supabase-staging-target";
 
 const BUCKETS = ["products", "collections", "lookbook", "brand", "homepage"] as const;
-const EXPECTED_PROJECT_REF = "flumamltbxguvimcairr";
-const runLive = process.env["STORAGE_SECURITY_LIVE"] === "true";
-const liveDescribe = runLive ? describe : describe.skip;
+const stagingTarget = getStagingSupabaseTarget("STORAGE_SECURITY_LIVE");
+const liveDescribe = stagingTarget ? describe : describe.skip;
 type Client = SupabaseClient<Database>;
 type QaUser = { id: string; client: Client };
 
@@ -28,6 +30,7 @@ liveDescribe("private storage authorization (live Supabase integration)", () => 
   let siteAdmin: QaUser | undefined;
   const objectPaths = new Map<string, string[]>();
   const createdUserIds: string[] = [];
+  let restoreStagingEnv: (() => void) | null = null;
 
   const addPath = (bucket: string, path: string) => {
     const paths = objectPaths.get(bucket) ?? [];
@@ -53,17 +56,13 @@ liveDescribe("private storage authorization (live Supabase integration)", () => 
     createdUserIds.push(data.user.id);
     const user = {
       id: data.user.id,
-      client: createClient<Database>(
-        process.env["SUPABASE_URL"]!,
-        process.env["VITE_SUPABASE_PUBLISHABLE_KEY"]!,
-        {
-          auth: {
-            persistSession: false,
-            autoRefreshToken: false,
-            storageKey: `storage-qa-${runId}-${role ?? "customer"}`,
-          },
+      client: createClient<Database>(stagingTarget!.url, stagingTarget!.publishableKey, {
+        auth: {
+          persistSession: false,
+          autoRefreshToken: false,
+          storageKey: `storage-qa-${runId}-${role ?? "customer"}`,
         },
-      ),
+      }),
     };
     const { error: loginError } = await user.client.auth.signInWithPassword({ email, password });
     if (loginError) throw new Error("Could not sign in temporary QA Auth user");
@@ -77,23 +76,14 @@ liveDescribe("private storage authorization (live Supabase integration)", () => 
   }
 
   beforeAll(async () => {
-    const url = process.env["SUPABASE_URL"];
-    const serviceKey = process.env["SUPABASE_SERVICE_ROLE_KEY"];
-    const publishableKey = process.env["VITE_SUPABASE_PUBLISHABLE_KEY"];
-    const configuredRef = process.env["SUPABASE_PROJECT_REF"];
-    if (!url || !serviceKey || !publishableKey || configuredRef !== EXPECTED_PROJECT_REF) {
-      throw new Error(
-        "Set the Supabase credentials and explicitly confirm the expected project ref",
-      );
-    }
-    const actualRef = new URL(url).hostname.split(".")[0];
-    if (actualRef !== EXPECTED_PROJECT_REF)
-      throw new Error("Supabase URL does not match the expected project");
+    if (!stagingTarget)
+      throw new Error("Staging target guard was not enabled for live Storage tests.");
+    restoreStagingEnv = useStagingSupabaseTarget(stagingTarget);
 
-    admin = createClient<Database>(url, serviceKey, {
+    admin = createClient<Database>(stagingTarget.url, stagingTarget.serviceRoleKey, {
       auth: { persistSession: false, autoRefreshToken: false },
     });
-    anon = createClient<Database>(url, publishableKey, {
+    anon = createClient<Database>(stagingTarget.url, stagingTarget.publishableKey, {
       auth: { persistSession: false, autoRefreshToken: false },
     });
 
@@ -122,20 +112,24 @@ liveDescribe("private storage authorization (live Supabase integration)", () => 
   }, 60000);
 
   afterAll(async () => {
-    if (!admin) return;
-    const failures: string[] = [];
-    for (const [bucket, paths] of objectPaths) {
-      const { error } = await admin.storage.from(bucket).remove(paths);
-      if (error) failures.push(`objects:${bucket}`);
+    try {
+      if (!admin) return;
+      const failures: string[] = [];
+      for (const [bucket, paths] of objectPaths) {
+        const { error } = await admin.storage.from(bucket).remove(paths);
+        if (error) failures.push(`objects:${bucket}`);
+      }
+      for (const user of [customer, editor, siteAdmin]) {
+        await user?.client.auth.signOut().catch(() => undefined);
+      }
+      for (const userId of createdUserIds) {
+        const { error } = await admin.auth.admin.deleteUser(userId);
+        if (error) failures.push("auth-user");
+      }
+      if (failures.length) throw new Error(`QA cleanup failed for ${failures.join(", ")}`);
+    } finally {
+      restoreStagingEnv?.();
     }
-    for (const user of [customer, editor, siteAdmin]) {
-      await user?.client.auth.signOut().catch(() => undefined);
-    }
-    for (const userId of createdUserIds) {
-      const { error } = await admin.auth.admin.deleteUser(userId);
-      if (error) failures.push("auth-user");
-    }
-    if (failures.length) throw new Error(`QA cleanup failed for ${failures.join(", ")}`);
   }, 60000);
 
   it("keeps all five required buckets private", async () => {

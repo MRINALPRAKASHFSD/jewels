@@ -1,0 +1,41 @@
+# Client decisions and approvals required
+
+Every item is **pending** until the named owner provides written confirmation and the requested evidence. Demo seed data, generated types, draft policy text, or an existing UI value are not approval. The Phase 6 checklist and commit are local-only and not on GitHub main; this Phase 7 matrix is self-contained.
+
+| Item | Decision required | Why it matters / development block | Owner | Evidence required | Current status |
+| --- | --- | --- | --- | --- | --- |
+| Product catalogue | Real SKU list, approved product name and description, category/collection | Product pages, search and checkout must represent actual merchandise; block public publication | Client/product owner | Approved catalogue spreadsheet or signed Admin-entry review | Pending; blocked |
+| 925 Sterling Silver specifications | Exact sterling-silver grade/wording, weight, dimensions, variants and care details per SKU | Avoid unsupported material claims and wrong customer expectations | Client/product owner | Product spec sheet and supporting supplier/assay evidence as applicable | Pending; blocked |
+| Prices and availability | Approved INR price, price-on-request decision and current availability per SKU; who updates it | Server checkout charges the database price; incorrect values cause financial/customer issues | Client/finance + inventory owner | Approved price list and stock/availability process | Pending; blocked |
+| Product imagery | Image-to-SKU/variant mapping and rights to publish | Public catalogue and marketing depend on accurate, licensed photos | Client/brand owner / photographer | Approved asset list, ownership/license confirmation | Pending; blocked |
+| Hallmark/certification | Exact hallmark/certificate claims per SKU and claim placement | Claims may be legal/commercial representations | Client/compliance owner | Certificate/hallmark evidence mapped to each SKU | Pending; blocked |
+| About Us history | Founding date/history, origin, craft/business statements and dates | Public factual claims must be traceable to client material | Client/brand owner | Approved copy with source evidence | Pending; blocked |
+| Founder/co-founder details | Correct names, titles, roles, biographies, dates and permission to publish | Avoid invented or unauthorized personal claims/images | Each named founder + client | Written approval by each person; approved portrait rights if used | Pending; blocked |
+| Legal/trading identity | Atharava entity name, registration identity and approved brand spelling | Footer, policy and invoice identity must be accurate | Business owner | Registration evidence and written brand approval | Pending; blocked |
+| Public contact channels | Phone, email, WhatsApp number, service hours and response expectations | Enquiry and support links must reach real staffed channels | Client/support owner | Owner confirmation and end-to-end channel check | Pending; blocked |
+| Business address | Whether address is public, registered/service distinction, publication permission | Policies, grievance contact and invoices may require an address | Business owner | Confirmed address and written publication approval | Pending; blocked |
+| GSTIN/tax language | Whether registered, exact GSTIN if applicable, invoice and price-inclusion statements | Tax wording and checkout totals need accountant-reviewed accuracy | Client/accountant | Verified GST registration and approved copy | Pending; blocked |
+| Returns/refunds | Eligible products, return window, product condition, process, refund method/timeline, shipping charges | Current policy statements are not approved effective terms | Client/business owner + finance | Approved policy text and workable Admin/refund process | Pending; blocked |
+| Shipping/delivery policy | Areas served, delivery estimates, charges, free-shipping rule, courier, lost/delayed handling | Checkout currently has no address or delivery calculation | Client/operations | Approved shipping policy and carrier/operations process | Pending; blocks checkout launch |
+| Shipping address specification | Required fields, countries, phone rules, pincode validation, address changes and retention | Needed to design safe checkout and order storage | Client/operations/privacy owner | Written field/rules matrix; see phase-7-shipping-requirements.md | Pending; blocks implementation |
+| Cancellation | Cutoff, pre/post dispatch handling, paid-order refund path and who may cancel | Payment/order states must reflect approved operations | Client/business owner + finance | Approved policy and Admin procedure | Pending; blocked |
+| Prepaid/COD | Whether COD is offered; restrictions, eligibility and prepaid-only claim | Payment method list and policy copy must match actual service | Client/finance/operations | Written method decision and eligible regions | Pending; blocked |
+| Warranty/defects | Coverage, duration, exclusions, remedies and claim procedure | Warranty wording creates commercial commitments | Client/product owner | Approved warranty text and service workflow | Pending; blocked |
+| Exchange/buyback | Eligibility, valuation, fees, timeline and whether lifetime buyback is actually offered | No lifetime or buyback commitment may be inferred | Client/business owner + finance | Approved terms and operational/financial model | Pending; blocked |
+| Grievance contact | Officer name/designation, postal/email contact, response timelines and escalation route | Required policy details must identify a real responsible contact | Client/legal owner | Confirmed appointment and reviewed contact/timeline text | Pending; blocked |
+| Supabase Auth setup | Signup enablement, verification, callback URLs, email templates/provider, session controls | Hosted settings are not in migrations; customer flows need delivery and redirects | Supabase/project owner + client | Staging settings and successful synthetic signup/recovery tests | Pending; blocks Auth staging |
+| Staff access | Named Admin/editor users, role grants, MFA decision, recovery/offboarding owner | Admin authorization is sensitive and must be intentional | Client/security owner | Approved access list and support procedure | Pending; blocks staff verification |
+| Order schema baseline | Authoritative migrations, view, policies, grants, functions and triggers | Customer/payment migrations cannot be validated from generated types | Project owner/previous backend developer | Schema-only DDL and migration history; see phase-7-schema-baseline-request.md | Pending; blocks staging migration |
+| Hosting/ingress | Actual host, origin, webhook route, trusted client-IP header and direct-origin restrictions | Enquiry abuse key and callbacks depend on the real proxy behavior | Hosting owner | Host configuration evidence and staging spoofed-header check | Pending; blocks live enquiry/payment testing |
+| Cashfree Sandbox | Staging merchant credentials, callback URL, webhook configuration and approved test cases | No API call/payment may happen before staging target is verified and user approves | Client/finance + Cashfree account owner | Staging key presence, webhook delivery evidence and test authorization | Pending; blocked |
+| Backup/restore | Backup/PITR availability, retention, RPO/RTO, recovery approver | Migration safety and rollback need a tested recovery path | Supabase/project owner + client | Provider evidence and staging restore rehearsal | Pending; blocks release |
+
+## Approval record format
+
+For each approval, record date, approver name/role, evidence link, exact approved content/SKU/page/rule, and any review expiry. Keep sensitive evidence in the client’s approved system, not source control. Do not publish values from an unapproved row.
+
+## What is already implemented
+
+- Product filtering supports 925 Sterling Silver and Admin product records can be entered, but no real silver SKU, price, stock, hallmark, or certification evidence is supplied by this approval matrix.
+- Authentication, payment, order and Admin features exist in source; hosted behavior remains unverified until staging and the authoritative order baseline exist.
+- Existing policy content requires approval and cannot be treated as binding customer terms while approval is pending.
