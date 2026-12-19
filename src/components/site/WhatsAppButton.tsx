@@ -12,7 +12,8 @@ export function WhatsAppButton({
   className,
 }: { productName?: string; label?: string; className?: string } & LuxButtonProps) {
   const { data } = useQuery(siteSettingsQuery());
-  const href = whatsappLink(data?.whatsappNumber ?? "", productName);
+  if (!data?.whatsappNumber) return null;
+  const href = whatsappLink(data.whatsappNumber, productName);
   return (
     <a
       href={href}

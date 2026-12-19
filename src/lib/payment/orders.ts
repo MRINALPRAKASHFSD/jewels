@@ -177,7 +177,10 @@ export async function applyCashfreePaymentEvent(input: {
 }
 
 /** Read purchase information only from a published product in the database. */
-export async function getProductPrice(productId: string): Promise<{
+export async function getProductPrice(
+  productId: string,
+  expectedSlug: string,
+): Promise<{
   id: string;
   slug: string;
   price: number;
@@ -197,6 +200,7 @@ export async function getProductPrice(productId: string): Promise<{
     if (
       data.price_on_request ||
       data.price === null ||
+      data.slug !== expectedSlug ||
       (data.availability !== "in-stock" && data.availability !== "made-to-order")
     ) {
       throw new Error("Product is not purchasable");

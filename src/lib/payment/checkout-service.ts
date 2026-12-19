@@ -20,7 +20,7 @@ export async function createCheckoutSession(
   input: InitiateCheckoutInput,
   options: { customerUserId?: string | null; requestUrl?: string } = {},
 ): Promise<CheckoutSessionResult> {
-  const product = await getProductPrice(input.productId);
+  const product = await getProductPrice(input.productId, input.productSlug);
   let environment: CashfreeEnvironment;
   let origin: string;
   try {

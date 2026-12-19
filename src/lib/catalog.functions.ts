@@ -29,6 +29,8 @@ import {
   toSummary,
   type PublicDb,
 } from "./catalog.server";
+import { allowMockCatalogFallback, catalogFallback } from "./catalog-fallback";
+import { emptyPublicSiteSettings, sanitizePublicSiteSettings } from "./public-site-settings";
 
 const filtersSchema = z.object({
   category: z.string().max(40).default("all"),
@@ -50,7 +52,7 @@ async function summaries(db: PublicDb, rows: Rows) {
   return rows.map((r) => toSummary(r, signed));
 }
 
-/** Catalogue listing: filtering, search, sorting and paging run in the database with mock fallback. */
+/** Catalogue listing: filtering, search, sorting and paging run in the database. */
 export const listProducts = createServerFn({ method: "GET" })
   .inputValidator((d: unknown) =>
     z
@@ -142,8 +144,7 @@ export const listProducts = createServerFn({ method: "GET" })
       if (error) throw error;
       return { items: await summaries(db, rows ?? []), total: count ?? 0 };
     } catch (err) {
-      console.warn("[catalog] listProducts falling back to mock data:", err);
-      return queryMockCatalog(data.filters, data.limit);
+      return catalogFallback(queryMockCatalog(data.filters, data.limit), "listProducts", err);
     }
   });
 
@@ -160,7 +161,9 @@ export const getProductBySlug = createServerFn({ method: "GET" })
         .eq("slug", data.slug)
         .maybeSingle();
       if (error) throw error;
-      if (!row) return getMockProductBySlug(data.slug);
+      if (!row) {
+        return allowMockCatalogFallback() ? getMockProductBySlug(data.slug) : null;
+      }
       const r = row as Rows[number];
 
       // Related items: same category first, then same collection, excluding the product itself.
@@ -195,8 +198,7 @@ export const getProductBySlug = createServerFn({ method: "GET" })
       const signed = await signUrls(db, [...imageUrlsOf([r]), ...imageUrlsOf(related, 2)]);
       return { product: toDetail(r, signed), related: related.map((x) => toSummary(x, signed)) };
     } catch (err) {
-      console.warn(`[catalog] getProductBySlug(${data.slug}) falling back to mock data:`, err);
-      return getMockProductBySlug(data.slug);
+      return catalogFallback(getMockProductBySlug(data.slug), "getProductBySlug", err);
     }
   });
 
@@ -224,8 +226,7 @@ export const getProductsBySlugs = createServerFn({ method: "GET" })
       const items = await summaries(db, rows ?? []);
       return data.slugs.map((s) => items.find((p) => p.slug === s)).filter((p) => !!p);
     } catch (err) {
-      console.warn("[catalog] getProductsBySlugs falling back to mock data:", err);
-      return getMockProductsBySlugs(data.slugs);
+      return catalogFallback(getMockProductsBySlugs(data.slugs), "getProductsBySlugs", err);
     }
   });
 
@@ -247,8 +248,7 @@ export const getFeaturedProducts = createServerFn({ method: "GET" })
       if (error) throw error;
       return summaries(db, rows ?? []);
     } catch (err) {
-      console.warn("[catalog] getFeaturedProducts falling back to mock data:", err);
-      return getMockFeaturedProducts(data.limit);
+      return catalogFallback(getMockFeaturedProducts(data.limit), "getFeaturedProducts", err);
     }
   });
 
@@ -275,8 +275,7 @@ export const getCollections = createServerFn({ method: "GET" }).handler(
         pieces: (c.products as unknown as { count: number }[])?.[0]?.count ?? 0,
       }));
     } catch (err) {
-      console.warn("[catalog] getCollections falling back to mock data:", err);
-      return mockCollections;
+      return catalogFallback(mockCollections, "getCollections", err);
     }
   },
 );
@@ -290,8 +289,7 @@ export const getCategories = createServerFn({ method: "GET" }).handler(async () 
     if (error) throw error;
     return data ?? [];
   } catch (err) {
-    console.warn("[catalog] getCategories falling back to mock data:", err);
-    return mockCategories;
+    return catalogFallback(mockCategories, "getCategories", err);
   }
 });
 
@@ -314,8 +312,7 @@ export const getLookbookItems = createServerFn({ method: "GET" }).handler(
         image: resolveUrl(signed, r.image_url) ?? "",
       }));
     } catch (err) {
-      console.warn("[catalog] getLookbookItems falling back to mock data:", err);
-      return mockLookbook;
+      return catalogFallback(mockLookbook, "getLookbookItems", err);
     }
   },
 );
@@ -326,20 +323,20 @@ export const getSiteSettings = createServerFn({ method: "GET" }).handler(async (
     const { data, error } = await publicDb().from("site_settings").select("key, value");
     if (error) throw error;
     const map = new Map((data ?? []).map((s) => [s.key, s.value]));
-    const str = (k: string) => (typeof map.get(k) === "string" ? (map.get(k) as string) : "");
-    const social = map.get("social_links");
-    return {
-      brandName: str("brand_name") || mockSiteSettings.brandName,
-      whatsappNumber: str("whatsapp_number") || mockSiteSettings.whatsappNumber,
-      currency: str("currency") || mockSiteSettings.currency,
-      contactEmail: str("contact_email") || mockSiteSettings.contactEmail,
-      socialLinks: (social && typeof social === "object" && !Array.isArray(social)
-        ? social
-        : mockSiteSettings.socialLinks) as Record<string, string>,
-    };
+    return sanitizePublicSiteSettings({
+      brandName: map.get("brand_name"),
+      whatsappNumber: map.get("whatsapp_number"),
+      currency: map.get("currency"),
+      contactEmail: map.get("contact_email"),
+      socialLinks: map.get("social_links"),
+    });
   } catch (err) {
-    console.warn("[catalog] getSiteSettings falling back to defaults:", err);
-    return mockSiteSettings;
+    if (allowMockCatalogFallback()) {
+      console.warn("[catalog] getSiteSettings falling back to development defaults:", err);
+      return sanitizePublicSiteSettings(mockSiteSettings);
+    }
+    console.error("[catalog] getSiteSettings unavailable");
+    return emptyPublicSiteSettings;
   }
 });
 
@@ -383,7 +380,10 @@ export const getHomeContent = createServerFn({ method: "GET" }).handler(async ()
     }
     return out;
   } catch (err) {
-    console.warn("[catalog] getHomeContent falling back to empty/defaults:", err);
+    console.error("[catalog] getHomeContent unavailable");
+    if (!allowMockCatalogFallback())
+      throw new Error("Homepage content is temporarily unavailable.");
+    console.warn("[catalog] getHomeContent falling back to defaults:", err);
     return {};
   }
 });
