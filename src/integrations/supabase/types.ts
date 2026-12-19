@@ -747,6 +747,20 @@ export type Database = {
         };
         Returns: Json;
       };
+      apply_cashfree_payment_event: {
+        Args: {
+          p_cashfree_order_id: string;
+          p_event_status: string;
+          p_gateway_payment_id?: string | null;
+          p_order_amount: number;
+          p_order_currency: string;
+          p_order_id: string;
+          p_payment_amount?: number | null;
+          p_payment_currency?: string | null;
+          p_payment_method?: string | null;
+        };
+        Returns: string;
+      };
       reorder_lookbook_items: {
         Args: { _ids: string[] };
         Returns: undefined;

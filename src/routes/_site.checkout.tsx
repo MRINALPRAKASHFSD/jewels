@@ -48,10 +48,15 @@ type CashfreeSDK = {
   }) => Promise<{ error?: { message: string }; redirect?: boolean }>;
 };
 
-async function loadCashfreeSDK(): Promise<CashfreeSDK> {
-  const mode =
-    import.meta.env["VITE_CASHFREE_ENVIRONMENT"] === "production" ? "production" : "sandbox";
+type CashfreeMode = "sandbox" | "production";
 
+function configuredCashfreeMode(): CashfreeMode {
+  return import.meta.env["VITE_CASHFREE_ENVIRONMENT"] === "production" ? "production" : "sandbox";
+}
+
+async function loadCashfreeSDK(
+  mode: CashfreeMode = configuredCashfreeMode(),
+): Promise<CashfreeSDK> {
   const { load } = await import("@cashfreepayments/cashfree-js");
   return load({ mode }) as Promise<CashfreeSDK>;
 }
@@ -63,11 +68,13 @@ function CheckoutPage() {
   const [step, setStep] = useState<"form" | "loading" | "redirect">("form");
   const [error, setError] = useState<string | null>(null);
   const sdkRef = useRef<CashfreeSDK | null>(null);
+  const sdkModeRef = useRef<CashfreeMode | null>(null);
 
   useEffect(() => {
     loadCashfreeSDK()
       .then((sdk) => {
         sdkRef.current = sdk;
+        sdkModeRef.current = configuredCashfreeMode();
       })
       .catch(() => {
         // SDK will be retried on submit if preload fails
@@ -98,21 +105,23 @@ function CheckoutPage() {
   const onSubmit = async (values: FormData) => {
     setError(null);
     setStep("loading");
+    let createdOrderId: string | null = null;
 
     try {
-      if (!sdkRef.current) {
-        sdkRef.current = await loadCashfreeSDK();
-      }
-
       const result = await initiateCheckout({
         data: {
           productId,
           customerName: values.name,
           customerEmail: values.email,
           customerPhone: values.phone,
-          returnOrigin: window.location.origin,
         },
       });
+      createdOrderId = result.orderId;
+
+      if (!sdkRef.current || sdkModeRef.current !== result.environment) {
+        sdkRef.current = await loadCashfreeSDK(result.environment);
+        sdkModeRef.current = result.environment;
+      }
 
       setStep("redirect");
 
@@ -121,12 +130,17 @@ function CheckoutPage() {
         redirectTarget: "_self",
       });
 
-      if (checkoutResult?.error) {
-        setError(checkoutResult.error.message);
-        setStep("form");
+      if (checkoutResult?.error || !checkoutResult?.redirect) {
+        const search = new URLSearchParams({ order_id: result.orderId, productId, slug });
+        window.location.assign(`/checkout/return?${search.toString()}`);
       }
-    } catch (err) {
-      setError((err as Error).message ?? "An unexpected error occurred. Please try again.");
+    } catch {
+      if (createdOrderId) {
+        const search = new URLSearchParams({ order_id: createdOrderId, productId, slug });
+        window.location.assign(`/checkout/return?${search.toString()}`);
+        return;
+      }
+      setError("We couldn't start secure checkout. Please try again.");
       setStep("form");
     }
   };

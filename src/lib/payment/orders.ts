@@ -1,14 +1,10 @@
 /**
- * Order persistence helpers.
- *
- * Uses the Supabase service-role client for order/payment writes and
- * publicDb() for canonical published-product price lookups.
- * Server-only module: never import this from client components.
+ * Server-side order persistence.
+ * Payment writes use a service-role-only SQL function so order and payment
+ * states transition atomically under a row lock.
  */
 
-import crypto from "node:crypto";
 import { supabaseAdmin } from "@/integrations/supabase/client.server";
-import type { Json } from "@/integrations/supabase/types";
 import { publicDb } from "@/lib/catalog.server";
 
 export type OrderItemInput = {
@@ -29,6 +25,16 @@ export type CreateOrderInput = {
   items: OrderItemInput[];
 };
 
+export type LocalPaymentOrder = {
+  id: string;
+  amount: number;
+  currency: string;
+  status: string;
+  merchantOrderId: string;
+};
+
+export type PaymentEventStatus = "paid" | "pending" | "failed" | "cancelled";
+
 export async function createOrder(input: CreateOrderInput): Promise<string> {
   const { data: order, error } = await supabaseAdmin
     .from("orders")
@@ -46,149 +52,174 @@ export async function createOrder(input: CreateOrderInput): Promise<string> {
     .single();
 
   if (error || !order) {
-    console.error("[orders] Failed to create order in database:", error);
-    if (error?.code === "PGRST205" || (error?.message ?? "").includes("schema cache")) {
-      if (
-        process.env["NODE_ENV"] === "production" ||
-        process.env["CASHFREE_ENVIRONMENT"]?.toLowerCase() === "production"
-      ) {
-        throw new Error(
-          "[orders] Database payment tables (public.orders) are missing in Supabase.",
-        );
-      }
-      console.warn(
-        "[orders] Warning: public.orders table not found in Supabase schema cache. Using fallback UUID for local sandbox testing.",
-      );
-      return crypto.randomUUID();
-    }
-    throw new Error(`[orders] Failed to create order: ${error?.message ?? "unknown"}`);
+    console.error("[orders] Database order creation failed");
+    throw new Error("Unable to create your order. Please try again.");
   }
 
-  if (input.items.length > 0) {
-    const { error: itemsError } = await supabaseAdmin.from("order_items").insert(
-      input.items.map((it) => ({
-        order_id: order.id,
-        product_id: it.productId,
-        product_name_snapshot: it.productNameSnapshot,
-        unit_price: it.unitPrice,
-        quantity: it.quantity,
-        subtotal: Number((it.unitPrice * it.quantity).toFixed(2)),
-      })),
-    );
-    if (itemsError) {
-      console.error("[orders] Failed to insert order_items:", itemsError);
-    }
+  if (input.items.length === 0) {
+    await removeIncompleteOrder(order.id);
+    throw new Error("Unable to create your order. Please try again.");
+  }
+
+  const { error: itemsError } = await supabaseAdmin.from("order_items").insert(
+    input.items.map((item) => ({
+      order_id: order.id,
+      product_id: item.productId,
+      product_name_snapshot: item.productNameSnapshot,
+      unit_price: item.unitPrice,
+      quantity: item.quantity,
+      subtotal: Number((item.unitPrice * item.quantity).toFixed(2)),
+    })),
+  );
+
+  if (itemsError) {
+    console.error("[orders] Order item creation failed; removing incomplete order");
+    await removeIncompleteOrder(order.id);
+    throw new Error("Unable to create your order. Please try again.");
   }
 
   return order.id;
 }
 
-export async function attachCfOrderId(orderId: string, cfOrderId: string): Promise<void> {
-  const { error } = await supabaseAdmin
-    .from("orders")
-    .update({ cf_order_id: cfOrderId, status: "processing" })
-    .eq("id", orderId);
-
+async function removeIncompleteOrder(orderId: string): Promise<void> {
+  const { error } = await supabaseAdmin.from("orders").delete().eq("id", orderId);
   if (error) {
-    if (error.code === "PGRST205" || (error.message ?? "").includes("schema cache")) return;
-    throw new Error(`[orders] Failed to attach cf_order_id: ${error.message}`);
+    console.error("[orders] Incomplete order cleanup failed");
+    // Keep it visible to staff as a failed order if deletion is blocked.
+    const { error: updateError } = await supabaseAdmin
+      .from("orders")
+      .update({ status: "failed" })
+      .eq("id", orderId)
+      .neq("status", "paid");
+    if (updateError) console.error("[orders] Failed to mark incomplete order as failed");
   }
 }
 
-export async function updateOrderStatus(
+export async function attachCashfreeOrderId(
   orderId: string,
-  status: "paid" | "failed" | "cancelled",
+  merchantOrderId: string,
 ): Promise<void> {
-  const { error } = await supabaseAdmin.from("orders").update({ status }).eq("id", orderId);
-
-  if (error) {
-    if (error.code === "PGRST205" || (error.message ?? "").includes("schema cache")) return;
-    throw new Error(`[orders] Failed to update order status: ${error.message}`);
-  }
-}
-
-export async function upsertPayment(data: {
-  orderId: string;
-  gatewayOrderId: string;
-  gatewayPaymentId?: string;
-  amount: number;
-  status: "pending" | "processing" | "paid" | "failed" | "cancelled";
-  paymentMethod?: string;
-  rawWebhook?: unknown;
-}): Promise<void> {
-  const { error } = await supabaseAdmin.from("payments").upsert(
-    {
-      order_id: data.orderId,
-      gateway: "cashfree",
-      gateway_order_id: data.gatewayOrderId,
-      gateway_payment_id: data.gatewayPaymentId ?? null,
-      amount: data.amount,
-      currency: "INR",
-      status: data.status,
-      payment_method: data.paymentMethod ?? null,
-      raw_webhook: (data.rawWebhook as Json) ?? null,
-    },
-    { onConflict: "order_id", ignoreDuplicates: false },
-  );
-
-  if (error) {
-    if (error.code === "PGRST205" || (error.message ?? "").includes("schema cache")) return;
-    throw new Error(`[orders] Failed to upsert payment: ${error.message}`);
-  }
-}
-
-export async function getOrderByCfId(
-  cfOrderId: string,
-): Promise<{ id: string; amount: number; status: string } | null> {
   const { data, error } = await supabaseAdmin
     .from("orders")
-    .select("id, amount, status")
-    .eq("cf_order_id", cfOrderId)
+    .update({ cf_order_id: merchantOrderId, status: "processing" })
+    .eq("id", orderId)
+    .eq("status", "pending")
+    .is("cf_order_id", null)
+    .select("id")
+    .maybeSingle();
+
+  if (error || !data) {
+    console.error("[orders] Cashfree order mapping could not be saved");
+    throw new Error("Unable to start checkout. Please contact us before retrying.");
+  }
+}
+
+export async function markOrderSetupFailed(orderId: string): Promise<void> {
+  const { error } = await supabaseAdmin
+    .from("orders")
+    .update({ status: "failed" })
+    .eq("id", orderId)
+    .neq("status", "paid");
+  if (error) console.error("[orders] Failed to update checkout setup status");
+}
+
+export async function getOrderByCashfreeOrderId(
+  merchantOrderId: string,
+): Promise<LocalPaymentOrder | null> {
+  const { data, error } = await supabaseAdmin
+    .from("orders")
+    .select("id, amount, currency, status, cf_order_id")
+    .eq("cf_order_id", merchantOrderId)
     .maybeSingle();
 
   if (error) {
-    if (error.code === "PGRST205" || (error.message ?? "").includes("schema cache")) return null;
-    throw new Error(`[orders] getOrderByCfId: ${error.message}`);
+    console.error("[orders] Order lookup failed");
+    throw new Error("Unable to verify this order right now.");
+  }
+  if (!data?.cf_order_id) return null;
+  return {
+    id: data.id,
+    amount: Number(data.amount),
+    currency: data.currency,
+    status: data.status,
+    merchantOrderId: data.cf_order_id,
+  };
+}
+
+export async function applyCashfreePaymentEvent(input: {
+  orderId: string;
+  merchantOrderId: string;
+  orderAmount: number;
+  orderCurrency: string;
+  status: PaymentEventStatus;
+  paymentAmount?: number | null;
+  paymentCurrency?: string | null;
+  gatewayPaymentId?: string | null;
+  paymentMethod?: string | null;
+}): Promise<string> {
+  const { data, error } = await supabaseAdmin.rpc("apply_cashfree_payment_event", {
+    p_order_id: input.orderId,
+    p_cashfree_order_id: input.merchantOrderId,
+    p_order_amount: input.orderAmount,
+    p_order_currency: input.orderCurrency,
+    p_event_status: input.status,
+    p_payment_amount: input.paymentAmount ?? null,
+    p_payment_currency: input.paymentCurrency ?? null,
+    p_gateway_payment_id: input.gatewayPaymentId ?? null,
+    p_payment_method: input.paymentMethod ?? null,
+  });
+
+  if (error || typeof data !== "string") {
+    console.error("[orders] Atomic payment status update failed");
+    throw new Error("Unable to update payment status.");
   }
   return data;
 }
 
-/**
- * Fetch the canonical product price from the database.
- * Uses publicDb() so the query matches the storefront's published-product RLS policy.
- */
-export async function getProductPrice(
-  productId: string,
-): Promise<{ price: number | null; priceOnRequest: boolean; name: string }> {
+/** Read purchase information only from a published product in the database. */
+export async function getProductPrice(productId: string): Promise<{
+  id: string;
+  slug: string;
+  price: number;
+  name: string;
+  availability: string;
+}> {
   try {
     const db = publicDb();
     const { data, error } = await db
       .from("products")
-      .select("id, name, price, price_on_request, status")
+      .select("id, slug, name, price, price_on_request, availability, status")
       .eq("id", productId)
       .eq("status", "published")
       .maybeSingle();
 
-    if (!error && data) {
-      return {
-        price: data.price === null ? null : Number(data.price),
-        priceOnRequest: Boolean(data.price_on_request),
-        name: data.name,
-      };
+    if (error || !data) throw new Error("Product lookup failed");
+    if (
+      data.price_on_request ||
+      data.price === null ||
+      (data.availability !== "in-stock" && data.availability !== "made-to-order")
+    ) {
+      throw new Error("Product is not purchasable");
     }
-  } catch (err) {
-    console.warn(`[orders] Database error fetching product ${productId}, checking fallback:`, err);
-  }
 
-  const { mockProducts } = await import("@/data/mock");
-  const mock = mockProducts.find((p) => p.id === productId);
-  if (mock) {
+    const price = Number(data.price);
+    if (
+      !Number.isFinite(price) ||
+      price < 1 ||
+      Math.abs(price * 100 - Math.round(price * 100)) > 0.000001
+    ) {
+      throw new Error("Product has an invalid price");
+    }
+
     return {
-      price: mock.price,
-      priceOnRequest: mock.priceOnRequest,
-      name: mock.name,
+      id: data.id,
+      slug: data.slug,
+      name: data.name,
+      price,
+      availability: data.availability,
     };
+  } catch {
+    console.error("[orders] Published product is unavailable for checkout");
+    throw new Error("This product is not available for checkout.");
   }
-
-  throw new Error(`[orders] Product not found or unpublished: ${productId}`);
 }

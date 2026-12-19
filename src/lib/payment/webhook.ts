@@ -1,130 +1,161 @@
-/**
- * Cashfree Webhook Handler (API version 2023-08-01).
- *
- * Receives server-to-server POST notifications from Cashfree,
- * verifies the HMAC-SHA256 signature, and updates order and payment records.
- */
+/** Cashfree webhook endpoint handler. */
 
-import {
-  verifyCashfreeWebhook,
-  extractPaymentMethod,
-  type CashfreeWebhookPayload,
-} from "./cashfree";
-import { getOrderByCfId, updateOrderStatus, upsertPayment } from "./orders";
+import { z } from "zod";
+import { extractPaymentMethod, verifyCashfreeWebhook } from "./cashfree";
+import { applyCashfreePaymentEvent, getOrderByCashfreeOrderId } from "./orders";
+import { cashfreeAmountsMatch, classifyCashfreePaymentStatus } from "./payment-status";
+
+const MAX_WEBHOOK_BYTES = 256 * 1024;
+
+const webhookSchema = z.object({
+  type: z.string().min(1).max(100),
+  data: z.object({
+    order: z.object({
+      order_id: z.string().uuid(),
+      order_amount: z.number().finite().positive(),
+      order_currency: z.string().trim().min(3).max(3),
+      order_status: z.string().min(1).max(40),
+    }),
+    payment: z.object({
+      cf_payment_id: z.union([z.string().min(1).max(64), z.number().int().positive()]),
+      payment_status: z.string().min(1).max(40),
+      payment_amount: z.number().finite().nonnegative(),
+      payment_currency: z.string().trim().min(3).max(3),
+      payment_method: z.record(z.string(), z.unknown()).optional().default({}),
+    }),
+  }),
+});
+
+function response(body: Record<string, string>, status: number): Response {
+  return new Response(JSON.stringify(body), {
+    status,
+    headers: { "Content-Type": "application/json", "Cache-Control": "no-store" },
+  });
+}
+
+async function readLimitedBody(request: Request): Promise<string | null> {
+  const contentLength = Number(request.headers.get("content-length"));
+  if (Number.isFinite(contentLength) && contentLength > MAX_WEBHOOK_BYTES) return null;
+  if (!request.body) return "";
+
+  const reader = request.body.getReader();
+  const chunks: Uint8Array[] = [];
+  let total = 0;
+  try {
+    while (true) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      total += value.byteLength;
+      if (total > MAX_WEBHOOK_BYTES) {
+        await reader.cancel();
+        return null;
+      }
+      chunks.push(value);
+    }
+  } catch {
+    return null;
+  }
+
+  const body = new Uint8Array(total);
+  let offset = 0;
+  for (const chunk of chunks) {
+    body.set(chunk, offset);
+    offset += chunk.byteLength;
+  }
+  try {
+    return new TextDecoder("utf-8", { fatal: true }).decode(body);
+  } catch {
+    return null;
+  }
+}
 
 export async function handleCashfreeWebhook(request: Request): Promise<Response> {
   const signature = request.headers.get("x-webhook-signature");
   const timestamp = request.headers.get("x-webhook-timestamp");
+  if (!signature || !timestamp) return response({ error: "Invalid webhook request" }, 400);
 
-  if (!signature || !timestamp) {
-    return new Response(JSON.stringify({ error: "Missing signature or timestamp headers" }), {
-      status: 400,
-      headers: { "Content-Type": "application/json" },
-    });
-  }
+  const rawBody = await readLimitedBody(request);
+  if (rawBody === null) return response({ error: "Invalid webhook request" }, 413);
 
-  let rawBody: string;
+  let validSignature = false;
   try {
-    rawBody = await request.text();
+    validSignature = verifyCashfreeWebhook(rawBody, timestamp, signature);
   } catch {
-    return new Response(JSON.stringify({ error: "Failed to read request body" }), {
-      status: 400,
-      headers: { "Content-Type": "application/json" },
-    });
+    console.error("[cashfree-webhook] Signature verification is not configured");
+    return response({ error: "Webhook verification unavailable" }, 500);
   }
+  if (!validSignature) return response({ error: "Invalid webhook signature" }, 401);
 
-  let isValid = false;
+  let parsed: unknown;
   try {
-    isValid = verifyCashfreeWebhook(rawBody, timestamp, signature);
-  } catch (err) {
-    console.error("[cashfree-webhook] Verification error:", err);
-    return new Response(JSON.stringify({ error: "Webhook verification configuration error" }), {
-      status: 500,
-      headers: { "Content-Type": "application/json" },
-    });
-  }
-
-  if (!isValid) {
-    console.warn("[cashfree-webhook] Invalid signature rejected");
-    return new Response(JSON.stringify({ error: "Invalid webhook signature" }), {
-      status: 401,
-      headers: { "Content-Type": "application/json" },
-    });
-  }
-
-  let payload: CashfreeWebhookPayload;
-  try {
-    payload = JSON.parse(rawBody) as CashfreeWebhookPayload;
+    parsed = JSON.parse(rawBody) as unknown;
   } catch {
-    return new Response(JSON.stringify({ error: "Invalid JSON body" }), {
-      status: 400,
-      headers: { "Content-Type": "application/json" },
-    });
+    return response({ error: "Invalid webhook payload" }, 400);
   }
+  const validation = webhookSchema.safeParse(parsed);
+  if (!validation.success) return response({ error: "Invalid webhook payload" }, 400);
+  const payload = validation.data;
 
-  const cfOrderId = payload.data?.order?.order_id;
-  if (!cfOrderId) {
-    return new Response(JSON.stringify({ error: "Missing order_id in webhook data" }), {
-      status: 400,
-      headers: { "Content-Type": "application/json" },
-    });
-  }
+  if (!payload.type.startsWith("PAYMENT_")) return response({ status: "ignored" }, 200);
+
+  const paymentEvent = classifyCashfreePaymentStatus(
+    payload.data.payment.payment_status,
+    payload.data.order.order_status,
+  );
+  if (!paymentEvent) return response({ status: "ignored" }, 200);
 
   try {
-    const order = await getOrderByCfId(cfOrderId);
-    if (!order) {
-      console.warn(`[cashfree-webhook] Order not found for cf_order_id: ${cfOrderId}`);
-      return new Response(JSON.stringify({ status: "ignored_unknown_order" }), {
-        status: 200,
-        headers: { "Content-Type": "application/json" },
-      });
-    }
+    const merchantOrderId = payload.data.order.order_id;
+    const order = await getOrderByCashfreeOrderId(merchantOrderId);
+    if (!order) return response({ status: "ignored" }, 200);
 
-    const paymentStatus = payload.data?.payment?.payment_status?.toUpperCase();
-    const orderStatus = payload.data?.order?.order_status?.toUpperCase();
-    const paymentMethod = extractPaymentMethod(payload.data?.payment?.payment_method ?? {});
-    const cfPaymentId = String(payload.data?.payment?.cf_payment_id ?? "");
-    const paymentAmount = payload.data?.payment?.payment_amount ?? order.amount;
-
-    if (paymentStatus === "SUCCESS" || orderStatus === "PAID") {
-      await updateOrderStatus(order.id, "paid");
-      await upsertPayment({
-        orderId: order.id,
-        gatewayOrderId: cfOrderId,
-        gatewayPaymentId: cfPaymentId,
-        amount: paymentAmount,
-        status: "paid",
-        paymentMethod,
-        rawWebhook: payload,
-      });
-    } else if (
-      paymentStatus === "FAILED" ||
-      paymentStatus === "CANCELLED" ||
-      orderStatus === "EXPIRED"
+    if (
+      !cashfreeAmountsMatch(
+        order.amount,
+        payload.data.order.order_amount,
+        order.currency,
+        payload.data.order.order_currency,
+      ) ||
+      (paymentEvent === "paid" &&
+        !cashfreeAmountsMatch(
+          order.amount,
+          payload.data.payment.payment_amount,
+          order.currency,
+          payload.data.payment.payment_currency,
+        ))
     ) {
-      if (order.status !== "paid") {
-        await updateOrderStatus(order.id, "failed");
-        await upsertPayment({
-          orderId: order.id,
-          gatewayOrderId: cfOrderId,
-          gatewayPaymentId: cfPaymentId,
-          amount: paymentAmount,
-          status: "failed",
-          paymentMethod,
-          rawWebhook: payload,
-        });
-      }
+      console.error("[cashfree-webhook] Signed payment amounts did not match the saved order");
+      return response({ status: "ignored" }, 200);
     }
 
-    return new Response(JSON.stringify({ status: "success" }), {
-      status: 200,
-      headers: { "Content-Type": "application/json" },
+    const update = await applyCashfreePaymentEvent({
+      orderId: order.id,
+      merchantOrderId,
+      orderAmount: payload.data.order.order_amount,
+      orderCurrency: payload.data.order.order_currency,
+      status: paymentEvent,
+      paymentAmount: paymentEvent === "paid" ? payload.data.payment.payment_amount : null,
+      paymentCurrency: paymentEvent === "paid" ? payload.data.payment.payment_currency : null,
+      gatewayPaymentId: String(payload.data.payment.cf_payment_id),
+      paymentMethod: extractPaymentMethod(payload.data.payment.payment_method),
     });
-  } catch (err) {
-    console.error("[cashfree-webhook] Error processing webhook:", err);
-    return new Response(JSON.stringify({ error: "Internal processing error" }), {
-      status: 500,
-      headers: { "Content-Type": "application/json" },
-    });
+
+    if (
+      update === "applied" ||
+      update === "already_paid" ||
+      update === "ignored_terminal" ||
+      update === "ignored_terminal_paid"
+    ) {
+      return response({ status: "success" }, 200);
+    }
+
+    console.error("[cashfree-webhook] Payment event was not applied", update);
+    return response({ status: "ignored" }, 200);
+  } catch (error) {
+    console.error(
+      "[cashfree-webhook] Payment event processing failed",
+      error instanceof Error ? error.name : "Unknown error",
+    );
+    return response({ error: "Payment event could not be processed" }, 500);
   }
 }
