@@ -19,6 +19,7 @@ export type OrderItemInput = {
 };
 
 export type CreateOrderInput = {
+  customerUserId?: string | null;
   customerName: string;
   customerEmail: string;
   customerPhone: string;
@@ -32,6 +33,7 @@ export async function createOrder(input: CreateOrderInput): Promise<string> {
   const { data: order, error } = await supabaseAdmin
     .from("orders")
     .insert({
+      ...(input.customerUserId ? { customer_user_id: input.customerUserId } : {}),
       customer_name: input.customerName,
       customer_email: input.customerEmail,
       customer_phone: input.customerPhone,

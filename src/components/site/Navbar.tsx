@@ -1,5 +1,5 @@
 import { Link, useRouterState } from "@tanstack/react-router";
-import { Heart, Menu, Search, X } from "lucide-react";
+import { Heart, Menu, Search, UserRound, X } from "lucide-react";
 import { AnimatePresence, motion } from "motion/react";
 import { useEffect, useState } from "react";
 import { cn } from "@/lib/utils";
@@ -103,6 +103,9 @@ export function Navbar() {
               <Search className="h-[18px] w-[18px]" strokeWidth={1.25} />
             </Link>
             <WishlistLink className={cn(iconBtn, "relative hidden sm:flex")} />
+            <Link to="/account" className={iconBtn} aria-label="Your account">
+              <UserRound className="h-[18px] w-[18px]" strokeWidth={1.25} />
+            </Link>
             <button
               className={iconBtn}
               aria-label={open ? "Close menu" : "Open menu"}
@@ -159,6 +162,9 @@ export function MobileMenu({ open, onClose }: { open: boolean; onClose: () => vo
             <div className="flex flex-wrap gap-x-8 gap-y-2 border-t border-border pt-6 eyebrow text-muted-foreground">
               <Link to="/wishlist" onClick={onClose}>
                 Wishlist
+              </Link>
+              <Link to="/account" onClick={onClose}>
+                Account
               </Link>
               <span>Enquiries</span>
               <span>Instagram</span>

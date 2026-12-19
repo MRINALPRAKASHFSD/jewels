@@ -110,3 +110,42 @@ export const requireSupabaseAuth = createMiddleware({ type: "function" }).server
     });
   },
 );
+
+/**
+ * Optional Auth for guest-capable server functions. If a bearer token is
+ * supplied, validate it with Supabase before exposing its subject; malformed
+ * or expired credentials fail closed instead of silently becoming a guest.
+ */
+export const optionalSupabaseAuth = createMiddleware({ type: "function" }).server(
+  async ({ next }) => {
+    let userId: string | null = null;
+    const request = getRequest();
+    const authHeader = request?.headers?.get("authorization");
+    if (authHeader) {
+      if (!authHeader.startsWith("Bearer ")) throw new Error("Unauthorized");
+
+      const token = authHeader.slice("Bearer ".length);
+      if (!token || token.split(".").length !== 3) throw new Error("Unauthorized");
+
+      const SUPABASE_URL = process.env["SUPABASE_URL"];
+      const SUPABASE_PUBLISHABLE_KEY = process.env["SUPABASE_PUBLISHABLE_KEY"];
+      if (!SUPABASE_URL || !SUPABASE_PUBLISHABLE_KEY) {
+        throw new Error("Authentication is temporarily unavailable.");
+      }
+
+      const client = createClient<Database>(SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY, {
+        global: {
+          fetch: createSupabaseFetch(SUPABASE_PUBLISHABLE_KEY),
+          headers: { Authorization: `Bearer ${token}` },
+        },
+        auth: { storage: undefined, persistSession: false, autoRefreshToken: false },
+      });
+      const { data, error } = await client.auth.getUser(token);
+      if (error || !data.user?.id || !data.user.email_confirmed_at) {
+        throw new Error("Unauthorized");
+      }
+      userId = data.user.id;
+    }
+    return next({ context: { userId } });
+  },
+);

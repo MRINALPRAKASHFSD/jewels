@@ -48,8 +48,7 @@ function OrdersPage() {
       o.customerName.toLowerCase().includes(t) ||
       o.customerEmail.toLowerCase().includes(t) ||
       o.customerPhone.includes(t) ||
-      o.id.toLowerCase().includes(t) ||
-      (o.cfOrderId && o.cfOrderId.toLowerCase().includes(t))
+      o.id.toLowerCase().includes(t)
     );
   });
 
