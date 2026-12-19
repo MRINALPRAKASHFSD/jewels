@@ -117,6 +117,8 @@ VITE_SUPABASE_URL="https://your_project_id.supabase.co"
 VITE_SUPABASE_PUBLISHABLE_KEY="your_publishable_or_anon_key"
 SUPABASE_URL="https://your_project_id.supabase.co"
 SUPABASE_SERVICE_ROLE_KEY="your_service_role_key"
+ABUSE_KEY_SALT=""
+ENQUIRY_CLIENT_IP_HEADER="cf-connecting-ip"
 
 CASHFREE_ENVIRONMENT="sandbox"
 CASHFREE_APP_ID="your_app_id"
@@ -125,7 +127,7 @@ CASHFREE_WEBHOOK_URL=""
 VITE_CASHFREE_ENVIRONMENT="sandbox"
 ```
 
-> **Note:** Never commit `.env` files. Server-only secrets (`SUPABASE_SERVICE_ROLE_KEY`, `CASHFREE_SECRET_KEY`) must never use the `VITE_` prefix.
+> **Note:** Never commit `.env` files. Server-only secrets (`SUPABASE_SERVICE_ROLE_KEY`, `CASHFREE_SECRET_KEY`, `ABUSE_KEY_SALT`) must never use the `VITE_` prefix. Production requires `ENQUIRY_CLIENT_IP_HEADER` to name a single client IP header that the hosting ingress overwrites with the actual client IP. The example uses Cloudflare's `cf-connecting-ip`; verify that the deployed ingress supplies it before enabling enquiry submissions.
 
 ## Database
 
@@ -138,6 +140,8 @@ bunx supabase link --project-ref <your-project-ref>
 # Apply pending migrations to the remote database
 bunx supabase db push --remote
 ```
+
+The live enquiry security tests write clearly marked QA rows and run only when `RUN_LIVE_DB_TESTS=true` and `SUPABASE_TEST_PROJECT_REF` identifies a dedicated non-production Supabase project. They refuse the production project ref.
 
 ### Row-level security
 
