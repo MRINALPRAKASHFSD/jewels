@@ -414,6 +414,7 @@ export type Database = {
           cf_order_id: string | null;
           created_at: string;
           currency: string;
+          customer_user_id: string | null;
           customer_email: string;
           customer_name: string;
           customer_phone: string;
@@ -427,6 +428,7 @@ export type Database = {
           cf_order_id?: string | null;
           created_at?: string;
           currency?: string;
+          customer_user_id?: string | null;
           customer_email: string;
           customer_name: string;
           customer_phone: string;
@@ -440,6 +442,7 @@ export type Database = {
           cf_order_id?: string | null;
           created_at?: string;
           currency?: string;
+          customer_user_id?: string | null;
           customer_email?: string;
           customer_name?: string;
           customer_phone?: string;

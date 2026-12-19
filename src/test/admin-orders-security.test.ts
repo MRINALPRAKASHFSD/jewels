@@ -131,7 +131,7 @@ describe("public.admin_orders Security & RLS Regression Suite", () => {
   });
 
   describe("4. TypeScript Type Safety & Contract Integrity", () => {
-    it("exports admin_orders with full field typing in Database types", () => {
+    it("exports the admin_orders contract with provider fields nullable", () => {
       type AdminOrderRow = Database["public"]["Views"]["admin_orders"]["Row"];
 
       const mockOrder: AdminOrderRow = {
@@ -142,13 +142,13 @@ describe("public.admin_orders Security & RLS Regression Suite", () => {
         amount: 84500,
         currency: "INR",
         order_status: "paid",
-        cf_order_id: "CF_ORDER_12345",
+        cf_order_id: null,
         notes: null,
         created_at: new Date().toISOString(),
         updated_at: new Date().toISOString(),
         payment_status: "paid",
         payment_method: "upi",
-        gateway_payment_id: "CF_PAY_9876",
+        gateway_payment_id: null,
       };
 
       expect(mockOrder.id).toBeDefined();

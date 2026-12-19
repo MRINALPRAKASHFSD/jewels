@@ -31,6 +31,14 @@ import { Route as AdminSettingsRouteImport } from './routes/admin.settings'
 import { Route as AdminLoginRouteImport } from './routes/admin_.login'
 import { Route as AdminPreviewRouteImport } from './routes/admin_.preview'
 import { Route as AdminResetPasswordRouteImport } from './routes/admin_.reset-password'
+import { Route as SiteAccountIndexRouteImport } from './routes/_site.account.index'
+import { Route as SiteAccountForgotPasswordRouteImport } from './routes/_site.account.forgot-password'
+import { Route as SiteAccountLoginRouteImport } from './routes/_site.account.login'
+import { Route as SiteAccountOrdersRouteImport } from './routes/_site.account.orders'
+import { Route as SiteAccountProfileRouteImport } from './routes/_site.account.profile'
+import { Route as SiteAccountRegisterRouteImport } from './routes/_site.account.register'
+import { Route as SiteAccountResetPasswordRouteImport } from './routes/_site.account.reset-password'
+import { Route as SiteAuthVerifyRouteImport } from './routes/_site.auth.verify'
 import { Route as SiteCheckoutReturnRouteImport } from './routes/_site.checkout.return'
 import { Route as SiteJewelleryIndexRouteImport } from './routes/_site.jewellery.index'
 import { Route as SiteJewellerySlugRouteImport } from './routes/_site.jewellery.$slug'
@@ -43,6 +51,7 @@ import { Route as AdminEnquiriesIdRouteImport } from './routes/admin.enquiries.$
 import { Route as AdminOrdersIndexRouteImport } from './routes/admin.orders.index'
 import { Route as AdminProductsIndexRouteImport } from './routes/admin.products.index'
 import { Route as AdminProductsNewRouteImport } from './routes/admin.products.new'
+import { Route as SiteAccountOrdersOrderIdRouteImport } from './routes/_site.account.orders.$orderId'
 import { Route as AdminProductsIdEditRouteImport } from './routes/admin.products.$id.edit'
 
 const SiteRoute = SiteRouteImport.update({
@@ -154,6 +163,48 @@ const AdminResetPasswordRoute = AdminResetPasswordRouteImport.update({
   path: '/admin/reset-password',
   getParentRoute: () => rootRouteImport,
 } as any)
+const SiteAccountIndexRoute = SiteAccountIndexRouteImport.update({
+  id: '/account/',
+  path: '/account/',
+  getParentRoute: () => SiteRoute,
+} as any)
+const SiteAccountForgotPasswordRoute =
+  SiteAccountForgotPasswordRouteImport.update({
+    id: '/account/forgot-password',
+    path: '/account/forgot-password',
+    getParentRoute: () => SiteRoute,
+  } as any)
+const SiteAccountLoginRoute = SiteAccountLoginRouteImport.update({
+  id: '/account/login',
+  path: '/account/login',
+  getParentRoute: () => SiteRoute,
+} as any)
+const SiteAccountOrdersRoute = SiteAccountOrdersRouteImport.update({
+  id: '/account/orders',
+  path: '/account/orders',
+  getParentRoute: () => SiteRoute,
+} as any)
+const SiteAccountProfileRoute = SiteAccountProfileRouteImport.update({
+  id: '/account/profile',
+  path: '/account/profile',
+  getParentRoute: () => SiteRoute,
+} as any)
+const SiteAccountRegisterRoute = SiteAccountRegisterRouteImport.update({
+  id: '/account/register',
+  path: '/account/register',
+  getParentRoute: () => SiteRoute,
+} as any)
+const SiteAccountResetPasswordRoute =
+  SiteAccountResetPasswordRouteImport.update({
+    id: '/account/reset-password',
+    path: '/account/reset-password',
+    getParentRoute: () => SiteRoute,
+  } as any)
+const SiteAuthVerifyRoute = SiteAuthVerifyRouteImport.update({
+  id: '/auth/verify',
+  path: '/auth/verify',
+  getParentRoute: () => SiteRoute,
+} as any)
 const SiteCheckoutReturnRoute = SiteCheckoutReturnRouteImport.update({
   id: '/return',
   path: '/return',
@@ -214,6 +265,12 @@ const AdminProductsNewRoute = AdminProductsNewRouteImport.update({
   path: '/products/new',
   getParentRoute: () => AdminRoute,
 } as any)
+const SiteAccountOrdersOrderIdRoute =
+  SiteAccountOrdersOrderIdRouteImport.update({
+    id: '/$orderId',
+    path: '/$orderId',
+    getParentRoute: () => SiteAccountOrdersRoute,
+  } as any)
 const AdminProductsIdEditRoute = AdminProductsIdEditRouteImport.update({
   id: '/products/$id/edit',
   path: '/products/$id/edit',
@@ -242,6 +299,13 @@ export interface FileRoutesByFullPath {
   '/admin/preview': typeof AdminPreviewRoute
   '/admin/reset-password': typeof AdminResetPasswordRoute
   '/admin/': typeof AdminIndexRoute
+  '/account/forgot-password': typeof SiteAccountForgotPasswordRoute
+  '/account/login': typeof SiteAccountLoginRoute
+  '/account/orders': typeof SiteAccountOrdersRouteWithChildren
+  '/account/profile': typeof SiteAccountProfileRoute
+  '/account/register': typeof SiteAccountRegisterRoute
+  '/account/reset-password': typeof SiteAccountResetPasswordRoute
+  '/auth/verify': typeof SiteAuthVerifyRoute
   '/checkout/return': typeof SiteCheckoutReturnRoute
   '/jewellery/$slug': typeof SiteJewellerySlugRoute
   '/policies/$slug': typeof SitePoliciesSlugRoute
@@ -249,11 +313,13 @@ export interface FileRoutesByFullPath {
   '/admin/collections/new': typeof AdminCollectionsNewRoute
   '/admin/enquiries/$id': typeof AdminEnquiriesIdRoute
   '/admin/products/new': typeof AdminProductsNewRoute
+  '/account/': typeof SiteAccountIndexRoute
   '/jewellery/': typeof SiteJewelleryIndexRoute
   '/admin/collections/': typeof AdminCollectionsIndexRoute
   '/admin/enquiries/': typeof AdminEnquiriesIndexRoute
   '/admin/orders/': typeof AdminOrdersIndexRoute
   '/admin/products/': typeof AdminProductsIndexRoute
+  '/account/orders/$orderId': typeof SiteAccountOrdersOrderIdRoute
   '/admin/products/$id/edit': typeof AdminProductsIdEditRoute
 }
 export interface FileRoutesByTo {
@@ -277,6 +343,13 @@ export interface FileRoutesByTo {
   '/admin/reset-password': typeof AdminResetPasswordRoute
   '/': typeof SiteIndexRoute
   '/admin': typeof AdminIndexRoute
+  '/account/forgot-password': typeof SiteAccountForgotPasswordRoute
+  '/account/login': typeof SiteAccountLoginRoute
+  '/account/orders': typeof SiteAccountOrdersRouteWithChildren
+  '/account/profile': typeof SiteAccountProfileRoute
+  '/account/register': typeof SiteAccountRegisterRoute
+  '/account/reset-password': typeof SiteAccountResetPasswordRoute
+  '/auth/verify': typeof SiteAuthVerifyRoute
   '/checkout/return': typeof SiteCheckoutReturnRoute
   '/jewellery/$slug': typeof SiteJewellerySlugRoute
   '/policies/$slug': typeof SitePoliciesSlugRoute
@@ -284,11 +357,13 @@ export interface FileRoutesByTo {
   '/admin/collections/new': typeof AdminCollectionsNewRoute
   '/admin/enquiries/$id': typeof AdminEnquiriesIdRoute
   '/admin/products/new': typeof AdminProductsNewRoute
+  '/account': typeof SiteAccountIndexRoute
   '/jewellery': typeof SiteJewelleryIndexRoute
   '/admin/collections': typeof AdminCollectionsIndexRoute
   '/admin/enquiries': typeof AdminEnquiriesIndexRoute
   '/admin/orders': typeof AdminOrdersIndexRoute
   '/admin/products': typeof AdminProductsIndexRoute
+  '/account/orders/$orderId': typeof SiteAccountOrdersOrderIdRoute
   '/admin/products/$id/edit': typeof AdminProductsIdEditRoute
 }
 export interface FileRoutesById {
@@ -315,6 +390,13 @@ export interface FileRoutesById {
   '/admin_/reset-password': typeof AdminResetPasswordRoute
   '/_site/': typeof SiteIndexRoute
   '/admin/': typeof AdminIndexRoute
+  '/_site/account/forgot-password': typeof SiteAccountForgotPasswordRoute
+  '/_site/account/login': typeof SiteAccountLoginRoute
+  '/_site/account/orders': typeof SiteAccountOrdersRouteWithChildren
+  '/_site/account/profile': typeof SiteAccountProfileRoute
+  '/_site/account/register': typeof SiteAccountRegisterRoute
+  '/_site/account/reset-password': typeof SiteAccountResetPasswordRoute
+  '/_site/auth/verify': typeof SiteAuthVerifyRoute
   '/_site/checkout/return': typeof SiteCheckoutReturnRoute
   '/_site/jewellery/$slug': typeof SiteJewellerySlugRoute
   '/_site/policies/$slug': typeof SitePoliciesSlugRoute
@@ -322,11 +404,13 @@ export interface FileRoutesById {
   '/admin/collections/new': typeof AdminCollectionsNewRoute
   '/admin/enquiries/$id': typeof AdminEnquiriesIdRoute
   '/admin/products/new': typeof AdminProductsNewRoute
+  '/_site/account/': typeof SiteAccountIndexRoute
   '/_site/jewellery/': typeof SiteJewelleryIndexRoute
   '/admin/collections/': typeof AdminCollectionsIndexRoute
   '/admin/enquiries/': typeof AdminEnquiriesIndexRoute
   '/admin/orders/': typeof AdminOrdersIndexRoute
   '/admin/products/': typeof AdminProductsIndexRoute
+  '/_site/account/orders/$orderId': typeof SiteAccountOrdersOrderIdRoute
   '/admin/products/$id/edit': typeof AdminProductsIdEditRoute
 }
 export interface FileRouteTypes {
@@ -353,6 +437,13 @@ export interface FileRouteTypes {
     | '/admin/preview'
     | '/admin/reset-password'
     | '/admin/'
+    | '/account/forgot-password'
+    | '/account/login'
+    | '/account/orders'
+    | '/account/profile'
+    | '/account/register'
+    | '/account/reset-password'
+    | '/auth/verify'
     | '/checkout/return'
     | '/jewellery/$slug'
     | '/policies/$slug'
@@ -360,11 +451,13 @@ export interface FileRouteTypes {
     | '/admin/collections/new'
     | '/admin/enquiries/$id'
     | '/admin/products/new'
+    | '/account/'
     | '/jewellery/'
     | '/admin/collections/'
     | '/admin/enquiries/'
     | '/admin/orders/'
     | '/admin/products/'
+    | '/account/orders/$orderId'
     | '/admin/products/$id/edit'
   fileRoutesByTo: FileRoutesByTo
   to:
@@ -388,6 +481,13 @@ export interface FileRouteTypes {
     | '/admin/reset-password'
     | '/'
     | '/admin'
+    | '/account/forgot-password'
+    | '/account/login'
+    | '/account/orders'
+    | '/account/profile'
+    | '/account/register'
+    | '/account/reset-password'
+    | '/auth/verify'
     | '/checkout/return'
     | '/jewellery/$slug'
     | '/policies/$slug'
@@ -395,11 +495,13 @@ export interface FileRouteTypes {
     | '/admin/collections/new'
     | '/admin/enquiries/$id'
     | '/admin/products/new'
+    | '/account'
     | '/jewellery'
     | '/admin/collections'
     | '/admin/enquiries'
     | '/admin/orders'
     | '/admin/products'
+    | '/account/orders/$orderId'
     | '/admin/products/$id/edit'
   id:
     | '__root__'
@@ -425,6 +527,13 @@ export interface FileRouteTypes {
     | '/admin_/reset-password'
     | '/_site/'
     | '/admin/'
+    | '/_site/account/forgot-password'
+    | '/_site/account/login'
+    | '/_site/account/orders'
+    | '/_site/account/profile'
+    | '/_site/account/register'
+    | '/_site/account/reset-password'
+    | '/_site/auth/verify'
     | '/_site/checkout/return'
     | '/_site/jewellery/$slug'
     | '/_site/policies/$slug'
@@ -432,11 +541,13 @@ export interface FileRouteTypes {
     | '/admin/collections/new'
     | '/admin/enquiries/$id'
     | '/admin/products/new'
+    | '/_site/account/'
     | '/_site/jewellery/'
     | '/admin/collections/'
     | '/admin/enquiries/'
     | '/admin/orders/'
     | '/admin/products/'
+    | '/_site/account/orders/$orderId'
     | '/admin/products/$id/edit'
   fileRoutesById: FileRoutesById
 }
@@ -604,6 +715,62 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AdminResetPasswordRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/_site/account/': {
+      id: '/_site/account/'
+      path: '/account'
+      fullPath: '/account/'
+      preLoaderRoute: typeof SiteAccountIndexRouteImport
+      parentRoute: typeof SiteRoute
+    }
+    '/_site/account/forgot-password': {
+      id: '/_site/account/forgot-password'
+      path: '/account/forgot-password'
+      fullPath: '/account/forgot-password'
+      preLoaderRoute: typeof SiteAccountForgotPasswordRouteImport
+      parentRoute: typeof SiteRoute
+    }
+    '/_site/account/login': {
+      id: '/_site/account/login'
+      path: '/account/login'
+      fullPath: '/account/login'
+      preLoaderRoute: typeof SiteAccountLoginRouteImport
+      parentRoute: typeof SiteRoute
+    }
+    '/_site/account/orders': {
+      id: '/_site/account/orders'
+      path: '/account/orders'
+      fullPath: '/account/orders'
+      preLoaderRoute: typeof SiteAccountOrdersRouteImport
+      parentRoute: typeof SiteRoute
+    }
+    '/_site/account/profile': {
+      id: '/_site/account/profile'
+      path: '/account/profile'
+      fullPath: '/account/profile'
+      preLoaderRoute: typeof SiteAccountProfileRouteImport
+      parentRoute: typeof SiteRoute
+    }
+    '/_site/account/register': {
+      id: '/_site/account/register'
+      path: '/account/register'
+      fullPath: '/account/register'
+      preLoaderRoute: typeof SiteAccountRegisterRouteImport
+      parentRoute: typeof SiteRoute
+    }
+    '/_site/account/reset-password': {
+      id: '/_site/account/reset-password'
+      path: '/account/reset-password'
+      fullPath: '/account/reset-password'
+      preLoaderRoute: typeof SiteAccountResetPasswordRouteImport
+      parentRoute: typeof SiteRoute
+    }
+    '/_site/auth/verify': {
+      id: '/_site/auth/verify'
+      path: '/auth/verify'
+      fullPath: '/auth/verify'
+      preLoaderRoute: typeof SiteAuthVerifyRouteImport
+      parentRoute: typeof SiteRoute
+    }
     '/_site/checkout/return': {
       id: '/_site/checkout/return'
       path: '/return'
@@ -688,6 +855,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AdminProductsNewRouteImport
       parentRoute: typeof AdminRoute
     }
+    '/_site/account/orders/$orderId': {
+      id: '/_site/account/orders/$orderId'
+      path: '/$orderId'
+      fullPath: '/account/orders/$orderId'
+      preLoaderRoute: typeof SiteAccountOrdersOrderIdRouteImport
+      parentRoute: typeof SiteAccountOrdersRoute
+    }
     '/admin/products/$id/edit': {
       id: '/admin/products/$id/edit'
       path: '/products/$id/edit'
@@ -710,6 +884,17 @@ const SiteCheckoutRouteWithChildren = SiteCheckoutRoute._addFileChildren(
   SiteCheckoutRouteChildren,
 )
 
+interface SiteAccountOrdersRouteChildren {
+  SiteAccountOrdersOrderIdRoute: typeof SiteAccountOrdersOrderIdRoute
+}
+
+const SiteAccountOrdersRouteChildren: SiteAccountOrdersRouteChildren = {
+  SiteAccountOrdersOrderIdRoute: SiteAccountOrdersOrderIdRoute,
+}
+
+const SiteAccountOrdersRouteWithChildren =
+  SiteAccountOrdersRoute._addFileChildren(SiteAccountOrdersRouteChildren)
+
 interface SiteRouteChildren {
   SiteAboutRoute: typeof SiteAboutRoute
   SiteAboutUsRoute: typeof SiteAboutUsRoute
@@ -720,8 +905,16 @@ interface SiteRouteChildren {
   SiteLookbookRoute: typeof SiteLookbookRoute
   SiteWishlistRoute: typeof SiteWishlistRoute
   SiteIndexRoute: typeof SiteIndexRoute
+  SiteAccountForgotPasswordRoute: typeof SiteAccountForgotPasswordRoute
+  SiteAccountLoginRoute: typeof SiteAccountLoginRoute
+  SiteAccountOrdersRoute: typeof SiteAccountOrdersRouteWithChildren
+  SiteAccountProfileRoute: typeof SiteAccountProfileRoute
+  SiteAccountRegisterRoute: typeof SiteAccountRegisterRoute
+  SiteAccountResetPasswordRoute: typeof SiteAccountResetPasswordRoute
+  SiteAuthVerifyRoute: typeof SiteAuthVerifyRoute
   SiteJewellerySlugRoute: typeof SiteJewellerySlugRoute
   SitePoliciesSlugRoute: typeof SitePoliciesSlugRoute
+  SiteAccountIndexRoute: typeof SiteAccountIndexRoute
   SiteJewelleryIndexRoute: typeof SiteJewelleryIndexRoute
 }
 
@@ -735,8 +928,16 @@ const SiteRouteChildren: SiteRouteChildren = {
   SiteLookbookRoute: SiteLookbookRoute,
   SiteWishlistRoute: SiteWishlistRoute,
   SiteIndexRoute: SiteIndexRoute,
+  SiteAccountForgotPasswordRoute: SiteAccountForgotPasswordRoute,
+  SiteAccountLoginRoute: SiteAccountLoginRoute,
+  SiteAccountOrdersRoute: SiteAccountOrdersRouteWithChildren,
+  SiteAccountProfileRoute: SiteAccountProfileRoute,
+  SiteAccountRegisterRoute: SiteAccountRegisterRoute,
+  SiteAccountResetPasswordRoute: SiteAccountResetPasswordRoute,
+  SiteAuthVerifyRoute: SiteAuthVerifyRoute,
   SiteJewellerySlugRoute: SiteJewellerySlugRoute,
   SitePoliciesSlugRoute: SitePoliciesSlugRoute,
+  SiteAccountIndexRoute: SiteAccountIndexRoute,
   SiteJewelleryIndexRoute: SiteJewelleryIndexRoute,
 }
 

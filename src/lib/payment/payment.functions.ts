@@ -5,6 +5,7 @@
 
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
+import { optionalSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import {
   createCashfreeOrder,
   getCashfreeOrderStatus,
@@ -33,8 +34,9 @@ const initiateCheckoutSchema = z.object({
  * for the browser SDK checkout. Price is read from the database on the server.
  */
 export const initiateCheckout = createServerFn({ method: "POST" })
+  .middleware([optionalSupabaseAuth])
   .inputValidator((d: unknown) => initiateCheckoutSchema.parse(d))
-  .handler(async ({ data }) => {
+  .handler(async ({ data, context }) => {
     const product = await getProductPrice(data.productId);
 
     if (product.priceOnRequest || product.price === null) {
@@ -44,6 +46,7 @@ export const initiateCheckout = createServerFn({ method: "POST" })
     const amount = product.price;
 
     const internalOrderId = await createOrder({
+      customerUserId: context?.userId ?? null,
       customerName: data.customerName,
       customerEmail: data.customerEmail,
       customerPhone: data.customerPhone,

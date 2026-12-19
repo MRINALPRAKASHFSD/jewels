@@ -281,10 +281,8 @@ export type AdminOrder = {
   amount: number;
   currency: string;
   orderStatus: string;
-  cfOrderId: string | null;
   paymentStatus: string | null;
   paymentMethod: string | null;
-  gatewayPaymentId: string | null;
   createdAt: string;
   updatedAt: string;
 };
@@ -294,31 +292,26 @@ export const ordersList = (status?: string) =>
     queryKey: ["admin", "orders", { status }],
     queryFn: async (): Promise<AdminOrder[]> => {
       let q = supabase
-        .from("orders")
+        .from("admin_orders")
         .select(
-          "id, customer_name, customer_email, customer_phone, amount, currency, status, cf_order_id, created_at, updated_at, payments(status, payment_method, gateway_payment_id)",
+          "id, customer_name, customer_email, customer_phone, amount, currency, order_status, created_at, updated_at, payment_status, payment_method",
         )
         .order("created_at", { ascending: false });
-      if (status) q = q.eq("status", status);
+      if (status) q = q.eq("order_status", status);
       const rows = check(await q);
-      return (rows ?? []).map((r) => {
-        const p = Array.isArray(r.payments) ? r.payments[0] : r.payments;
-        return {
-          id: r.id,
-          customerName: r.customer_name,
-          customerEmail: r.customer_email,
-          customerPhone: r.customer_phone,
-          amount: Number(r.amount),
-          currency: r.currency,
-          orderStatus: r.status,
-          cfOrderId: r.cf_order_id,
-          paymentStatus: p?.status ?? null,
-          paymentMethod: p?.payment_method ?? null,
-          gatewayPaymentId: p?.gateway_payment_id ?? null,
-          createdAt: r.created_at,
-          updatedAt: r.updated_at,
-        };
-      });
+      return (rows ?? []).map((r) => ({
+        id: r.id,
+        customerName: r.customer_name,
+        customerEmail: r.customer_email,
+        customerPhone: r.customer_phone,
+        amount: Number(r.amount),
+        currency: r.currency,
+        orderStatus: r.order_status,
+        paymentStatus: r.payment_status,
+        paymentMethod: r.payment_method,
+        createdAt: r.created_at,
+        updatedAt: r.updated_at,
+      }));
     },
   });
 
